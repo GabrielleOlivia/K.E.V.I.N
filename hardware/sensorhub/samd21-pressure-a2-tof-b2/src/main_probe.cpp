@@ -7,6 +7,7 @@
 // Training simulator electronics; not medical equipment.
 #include <Arduino.h>
 #include <Wire.h>
+#include <ctype.h>
 #include "wiring_private.h"
 
 namespace {
