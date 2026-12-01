@@ -67,6 +67,26 @@ Leave the physical devices connected during the existing firmware's initializati
 - Instructor scenarios are OFF by default and must be explicitly enabled. Selecting a scenario alone does not override physical sensor input. A button can inject a one-off **synthetic assisted ventilation** event; it does not change physical pressure detection.
 - **Engineering** shows unmodified sensor values, traces and I²C/serial status. Sensor-specific disable returns only that channel to default behavior.
 
+
+## v3.1 Monitor sound and arrest rhythms
+
+**Audio starts muted, by design.** Click **🔇 Enable sound** in the always-visible toolbar. The **Virtual simulation** tab contains one *Monitor audio* subsection with a quiet volume slider and independent settings for pulse beeps, warnings/critical alarms, virtual charging/discharge sounds, and optional clicks following physical ToF downstroke events. Chrome/Edge require an explicit click to permit Web Audio. Switching browser tabs automatically mutes K.E.V.I.N.; click Enable sound again to resume. Browser/system volume and the application slider jointly control loudness.
+
+All tones are locally generated with the browser's Web Audio API (no copyrighted recordings, downloads, or actual shock circuit). They are **monitor-style training cues, not certified sounds or alarms from a medical device**. A pulse beep follows the **synthetic perfusing pulse** in this build. It must not continue merely because an ECG rhythm exists during PEA, VF or pVT. During arrest, a priority alarm replaces spontaneous-pulse beeps. A healthy flat A2 pressure trace with `NO BREATH DETECTED` now raises a training warning; disconnected hardware is distinguished as a technical fault.
+
+For **asystole**, the electrical ECG trace is effectively flat and the perfusing HR is unavailable ("--", no pulse). For **PEA**, an organized ECG may continue while the perfusing pulse remains absent. **VF** displays a chaotic rhythm, **pulseless VT** a rapid abnormal rhythm; neither implies effective circulation. Virtual defibrillation is enabled only with the instructor scenario explicitly on and rhythm VF/pVT. Click **Charge**, then **Deliver SIM shock**; the rising charge sound and brief discharge cue play only when the server confirms the relevant event. A shock never physically energizes electrodes. The instructor selects unchanged rhythm, PEA or a simulated ROSC outcome.
+
+**Actual hand-motion CPR demo:** Close PlatformIO Serial Monitor; connect the live SensorHub on COM3. In **Live sensors** toggle **Use PHYSICAL ToF up/down motion**, select **Toward ToF**, hold a flat white target or hand steady ~70 mm above the fixed upward-facing ToF, and click **Calibrate rest position**. Hold still for 12 valid samples. Then move ~20–30 mm toward the sensor and fully recoil to ~70 mm. Each detected downstroke increments the physical-motion counter once; recoil re-arms it. Keep the 8 mm threshold initially. The **Physical CPR detection click** sound is optional and plays only for **new live COM3 events**, never a synthetic CPR rate. **Link physical CPR to simulated circulation** is a separate voluntary training switch. Hand displacement is not validated manikin chest-compression depth or force.
+
+### Audio checks
+
+```powershell
+node tests/test_monitor_audio.js
+py -3 -m unittest discover -s tests -v
+```
+
+The JavaScript audio policy/event tests and Python unit tests are runnable without connecting COM3. Browser controls and Web Audio activation have been checked in a headless browser, but speaker loudness and the real ToF signal still require a test on your Windows computer.
+
 ## Local checks
 
 ```powershell

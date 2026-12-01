@@ -3,6 +3,7 @@
 const $ = id => document.getElementById(id);
 let state = null, lastSample = null, boot = performance.now(), shockFlashUntil = 0;
 let busy = false;
+const audio = new window.KevinMonitorAudio.MonitorAudio();
 const css = {ecg:'#5de5a6',pleth:'#43c5e9',resp:'#f6c271',cpr:'#bea4fa',pressure:'#6de7b2',tof:'#54bded',imu:'#cbb5ff'};
 const change = async obj => send('/api/config',obj);
 const action = async (name,other={}) => send('/api/action',{action:name,...other});
@@ -10,7 +11,7 @@ async function send(path, payload) {
   try {
     const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
     if(!r.ok){const txt=await r.text();throw new Error(txt)}
-    const obj=await r.json();paint(obj);
+    const obj=await r.json();paint(obj);return obj;
   }catch(e){$('appStatus').textContent='REQUEST ERROR · '+e.message.slice(0,40);console.error(e)}
 }
 function num(v, units=''){return v===null||v===undefined?'--':String(v)+units}
@@ -153,7 +154,25 @@ function wire(){
   $('breathBtn').onclick=()=>action('manual_breath');
   $('shockOutcome').onchange=e=>change({shock_outcome:e.target.value});
   $('chargeBtn').onclick=()=>action('charge_shock');
-  $('shockBtn').onclick=()=>{shockFlashUntil=performance.now()+700;action('deliver_shock')};
+  $('shockBtn').onclick=async()=>{const before=state?.patient?.shocks??0;const out=await action('deliver_shock');if((out?.patient?.shocks??0)>before)shockFlashUntil=performance.now()+700};
+  const updateAudioUi = (message) => {
+    $('audioToggle').classList.toggle('enabled', audio.enabled);
+    $('audioToggle').setAttribute('aria-pressed',String(audio.enabled));
+    $('audioToggle').textContent=audio.enabled?'🔊 Mute sounds':'🔇 Enable sound';
+    setText('audioState',message|| (audio.enabled?`Browser monitor audio ON · ${audio.volume}% volume · synthetic signals`:'Audio off · click Enable sound'));
+  };
+  $('audioToggle').onclick=async()=>{
+    if(audio.enabled){audio.stop();updateAudioUi();return}
+    try{await audio.start();updateAudioUi()}catch(e){audio.stop();updateAudioUi('Audio unavailable: '+e.message)}
+  };
+  $('audioVolume').oninput=e=>{audio.setVolume(e.target.value);setText('audioVolumeText',String(audio.volume)+'%');if(audio.enabled)updateAudioUi()};
+  $('audioPulse').onchange=e=>audio.pulseEnabled=e.target.checked;
+  $('audioAlarms').onchange=e=>audio.alarmsEnabled=e.target.checked;
+  $('audioShock').onchange=e=>audio.shockEnabled=e.target.checked;
+  $('audioCpr').onchange=e=>audio.physicalCprEnabled=e.target.checked;
+  updateAudioUi();
+  // Avoid continued audible alerts while the page is in a background tab.
+  document.addEventListener('visibilitychange',()=>{if(document.hidden&&audio.enabled){audio.stop();updateAudioUi('Audio muted when tab was hidden; click Enable sound to resume.')}});
   $('connectBtn').onclick=()=>action('connect_serial_auto',{port:$('port').value});
   $('bannerConnect').onclick=async()=>{
     if(state?.source!=='serial')await change({source:'serial'});
@@ -223,6 +242,6 @@ function drawRespiration(s,now){
  ctx.font='9px Segoe UI';ctx.fillStyle='#f6cf84';ctx.fillText('REAL A2 ΔADC · full rise+return events counted',5,13);
 }
 function drawSpark(id, values, color){const {ctx,w,h}=fit($(id));ctx.clearRect(0,0,w,h);ctx.strokeStyle=color;ctx.lineWidth=1.5;if(!values||values.length<2)return;let a=values.map(v=>Array.isArray(v)?v[0]:v).filter(v=>Number.isFinite(v));if(a.length<2)return;let min=Math.min(...a),max=Math.max(...a);if(max-min<3){max+=2;min-=2}let px=0;ctx.beginPath();a.forEach((v,i)=>{const x=i/(a.length-1)*w,y=h-5-(v-min)/(max-min)*(h-10);if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);px=x});ctx.stroke()}
-function loop(){if(state){const now=performance.now(),p=state.patient;drawSignal('ecgCanvas','ecg',css.ecg,now,p);drawSignal('plethCanvas','pleth',css.pleth,now,p);drawRespiration(state,now);if(state.links.tof_cpr)drawPhysicalCpr('cprCanvas',state.cpr_motion,css.cpr);else drawSignal('cprCanvas','cpr',css.cpr,now,p);drawSpark('pressureChart',state.history.pressure,css.pressure);drawSpark('tofChart',state.history.tof,css.tof);drawSpark('imuChart',state.history.imu,css.imu);if(now<shockFlashUntil){$('alertBar').style.boxShadow='0 0 28px #ff8eac99'}else $('alertBar').style.boxShadow='none';}requestAnimationFrame(loop)}
+function loop(){if(state){const now=performance.now(),p=state.patient;audio.update(state,now);drawSignal('ecgCanvas','ecg',css.ecg,now,p);drawSignal('plethCanvas','pleth',css.pleth,now,p);drawRespiration(state,now);if(state.links.tof_cpr)drawPhysicalCpr('cprCanvas',state.cpr_motion,css.cpr);else drawSignal('cprCanvas','cpr',css.cpr,now,p);drawSpark('pressureChart',state.history.pressure,css.pressure);drawSpark('tofChart',state.history.tof,css.tof);drawSpark('imuChart',state.history.imu,css.imu);if(now<shockFlashUntil){$('alertBar').style.boxShadow='0 0 28px #ff8eac99'}else $('alertBar').style.boxShadow='none';}requestAnimationFrame(loop)}
 wire();poll();setInterval(poll,260);requestAnimationFrame(loop);
 })();

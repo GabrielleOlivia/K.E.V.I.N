@@ -23,7 +23,8 @@ ROOT = Path(__file__).resolve().parent
 RECORDED = json.loads((ROOT / 'assets' / 'recorded_bench.json').read_text(encoding='utf-8'))
 SENSORS = ('pressure', 'tof', 'imu')
 STATIC = {'/': ('index.html', 'text/html'), '/app.js': ('app.js', 'application/javascript'),
-          '/styles.css': ('styles.css', 'text/css')}
+          '/styles.css': ('styles.css', 'text/css'),
+          '/monitor_audio.js': ('monitor_audio.js', 'application/javascript')}
 
 
 class State:

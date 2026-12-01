@@ -177,7 +177,8 @@ class Simulator:
         s = self.scenario if self.virtual_scenario_enabled else 'normal'
         arrested = s in ARREST
         perfused = not arrested
-        abnormal = arrested or self.deficit > .27 or self.airway < .72 or s != 'normal'
+        abnormal = (arrested or self.deficit > .27 or self.airway < .72 or s != 'normal'
+                    or (self.physical_pressure_active and not self.physical_breath_recent))
         if arrested:
             if s == 'pea':
                 rhythm, electrical = 'PEA', round(self.hr)

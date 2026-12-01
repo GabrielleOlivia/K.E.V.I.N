@@ -14,6 +14,17 @@ class EngineTests(unittest.TestCase):
  def test_shock_only_software_vf_pvt(self):
   p=Simulator();p.set_scenario('vf');p.shock_charged=True
   self.assertTrue(p.shock('pea'));self.assertEqual(p.scenario,'pea');self.assertEqual(p.shocks,1)
+ def test_ecg_electrical_activity_is_not_perfusion_during_arrest(self):
+  for rhythm in ('pea','asystole','vf','pvt'):
+   p=Simulator();p.set_scenario(rhythm)
+   snap=p.snapshot()
+   self.assertIsNone(snap['hr'],rhythm)
+   self.assertFalse(snap['pulse_present'],rhythm)
+   self.assertEqual('critical',snap['alert_level'],rhythm)
+  p=Simulator();p.set_scenario('asystole')
+  self.assertEqual(0,p.snapshot()['ecg_rate'])
+  p=Simulator();p.set_scenario('pea')
+  self.assertIsNotNone(p.snapshot()['ecg_rate'])
  def test_apnea_oxygen_decline_and_delayed_spo2(self):
   p=Simulator();p.set_scenario('respiratory_arrest')
   for _ in range(250):p.tick(.2)

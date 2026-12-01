@@ -17,6 +17,15 @@ class PhysicalPriorityTests(unittest.TestCase):
   self.assertEqual(0,snap['patient']['rr'])
   self.assertEqual(0,snap['patient']['effective_ventilation'])
   self.assertTrue(snap['patient']['vital_sources']['rr'].startswith('PHYSICAL'))
+ def test_flat_pressure_raises_warning_not_cardiac_arrest(self):
+  st=self.online()
+  for i in range(25):st.on_serial('pressure',2510 + i%3-1)
+  st.breaths.first_sample_at=time.monotonic()-6
+  snap=st.snapshot()
+  self.assertEqual('NO BREATH DETECTED',snap['breathing']['status'])
+  self.assertEqual('warning',snap['patient']['alert_level'])
+  self.assertEqual('SINUS',snap['patient']['rhythm'])
+  self.assertTrue(snap['patient']['pulse_present'])
  def test_pressure_disconnection_reverts_only_respiration_to_default(self):
   st=self.online()
   for i in range(17):st.on_serial('pressure',2510)
