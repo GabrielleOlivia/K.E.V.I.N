@@ -329,7 +329,7 @@ void status() {
   const int b = useTof ? wireStatus(tofBus, vl6180x::ADDRESS) : -1;
   Serial.print("# STATUS pressure_A2_ack=");
   printAck(a);
-  Serial.print(" tof_B2_ack=");
+  Serial.print(" tof_B1_ack=");
   printAck(b);
   Serial.print(" tof_initialized=");
   Serial.print(tofReady && b == 0 ? 1 : 0);
@@ -420,12 +420,12 @@ void identifyTof() {
   lastTofProbeMs = millis();
   tofReady = false;
   if (!tof.present()) {
-    Serial.println("# TOF_ABSENT B2 0x29");
+    Serial.println("# TOF_ABSENT B1 0x29");
     return;
   }
   uint8_t modelId = 0;
   if (!tof.read8(vl6180x::IDENTIFICATION__MODEL_ID, modelId)) {
-    Serial.println("# TOF_ID_READ_FAILED B2");
+    Serial.println("# TOF_ID_READ_FAILED B1");
     return;
   }
   Serial.print("# TOF_MODEL_ID value=0x");
@@ -435,16 +435,16 @@ void identifyTof() {
   Serial.println(modelId == vl6180x::EXPECTED_MODEL_ID ? 1 : 0);
 
   if (modelId != vl6180x::EXPECTED_MODEL_ID) {
-    Serial.println("# STOP TOF_WRONG_DEVICE power off and identify the B2 module");
+    Serial.println("# STOP TOF_WRONG_DEVICE power off and identify the B1 module");
     while (true) delay(1000);
   }
   if (!tof.init()) {
-    Serial.println("# TOF_INIT_FAILED B2");
+    Serial.println("# TOF_INIT_FAILED B1");
     return;
   }
   tofReady = true;
   lastTofMs = millis();
-  Serial.println("# TOF_READY B2 live ranging");
+  Serial.println("# TOF_READY B1 live ranging");
 }
 
 void serviceTof(uint32_t now) {
@@ -456,7 +456,7 @@ void serviceTof(uint32_t now) {
   lastTofMs = now;
   vl6180x::Range range;
   if (!tof.measure(range, kTofTimeoutMs)) {
-    Serial.println("# TOF_READ_FAILED B2, retry in 2s");
+    Serial.println("# TOF_READ_FAILED B1, retry in 2s");
     tofReady = false;
     lastTofProbeMs = millis();
     return;
@@ -513,8 +513,8 @@ void selectStage(char c) {
   }
   usePressure = c == 'a' || c == 'c';
   useTof = c == 'b' || c == 'c';
-  if ((usePressure && !linesReleased(kPressureSda, kPressureScl, "A2")) ||
-      (useTof && !linesReleased(kTofSda, kTofScl, "B2"))) {
+  if ((usePressure && !linesReleased(kPressureSda, kPressureScl, "A")) ||
+      (useTof && !linesReleased(kTofSda, kTofScl, "B"))) {
     while (true) delay(1000);
   }
   if ((usePressure && !startBus(pressureBus, kPressureSda, kPressureScl)) ||
@@ -568,8 +568,8 @@ void loop() {
   else if (c == 'm') startHeadImu();
   else if (c == 'i') {
     if (usePressure && useTof) {
-      const bool okA = scanBus(pressureBus, "A2");
-      const bool okB = scanBus(tofBus, "B2");
+      const bool okA = scanBus(pressureBus, "A");
+      const bool okB = scanBus(tofBus, "B");
       goodScans = okA && okB ? (goodScans < 3 ? goodScans + 1 : 3) : 0;
       idsVerified = false;
       Serial.print("# THREE_SCAN_OK consecutive="); Serial.println(goodScans);
