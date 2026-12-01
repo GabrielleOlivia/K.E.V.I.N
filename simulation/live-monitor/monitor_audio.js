@@ -39,7 +39,7 @@
       this.ctx = null;
       this.master = null;
       this.enabled = false;
-      this.volume = 25; // low default output; browser/system volume still applies
+      this.volume = 60; // prominent default; user must opt in and can lower volume
       this.pulseEnabled = true;
       this.alarmsEnabled = true;
       this.shockEnabled = true;
@@ -54,7 +54,7 @@
       if (!this.ctx) {
         this.ctx = this.contextFactory();
         this.master = this.ctx.createGain();
-        this.master.gain.value = this.volume / 100 * .26;
+        this.master.gain.value = this.volume / 100 * .42;
         this.master.connect(this.ctx.destination);
       }
       await this.ctx.resume();
@@ -83,7 +83,7 @@
       this.volume = Math.max(0, Math.min(100, Number(number) || 0));
       if (this.master && this.ctx) {
         this.master.gain.cancelScheduledValues(this.ctx.currentTime);
-        this.master.gain.setTargetAtTime(this.enabled ? this.volume / 100 * .26 : 0, this.ctx.currentTime, .018);
+        this.master.gain.setTargetAtTime(this.enabled ? this.volume / 100 * .42 : 0, this.ctx.currentTime, .018);
       }
     }
 
@@ -106,29 +106,33 @@
       const spo2 = typeof saturation === 'number' ? saturation : 97;
       // Illustrative pulse-oximetry-like pitch; SpO2 itself is virtual in this build.
       const pitch = 740 + Math.max(-180,Math.min(170,(spo2-96)*24));
-      this.tone(pitch,.075,.36,'sine');
+      this.tone(pitch,.09,.43,'sine');
     }
 
     alarmPattern(priority) {
       if (priority==='critical') {
-        [0,.16,.32].forEach((delay,i)=>this.tone(i===1?830:1040,.105,.47,'square',delay));
+        // Clearly distinct five-beep, two-burst high-priority TRAINING alarm.
+        // Not a certified medical-device alarm or a copy of one.
+        [0,.15,.30,.67,.82].forEach((delay,i)=>
+          this.tone(i%2 ? 880 : 1120,.12,.60,'square',delay));
       } else if (priority==='warning') {
-        [0,.24].forEach(delay=>this.tone(650,.13,.32,'triangle',delay));
+        [0,.22,.44].forEach((delay,i)=>
+          this.tone(i===1 ? 710 : 810,.15,.48,'triangle',delay));
       } else if (priority==='technical') {
-        [0,.2].forEach(delay=>this.tone(410,.10,.26,'sine',delay));
+        [0,.27].forEach(delay=>this.tone(480,.13,.40,'triangle',delay));
       }
     }
 
     charging() {
       // Rising capacitor-charge inspired cue. Not a real device sound.
-      this.tone(280,.74,.36,'sawtooth',0,1080);
-      this.tone(1100,.11,.24,'sine',.76);
+      this.tone(280,.80,.42,'sawtooth',0,1080);
+      this.tone(1100,.13,.36,'sine',.82);
     }
 
     shock() {
-      // Short, intentionally quiet, fully synthetic discharge click and decay.
-      this.tone(220,.16,.66,'sawtooth',0,55);
-      this.tone(880,.085,.30,'triangle',.02,180);
+      // Prominent but capped, fully synthetic discharge sound and decay.
+      this.tone(220,.19,.72,'sawtooth',0,55);
+      this.tone(880,.11,.42,'triangle',.02,180);
       if (this.ctx && this.enabled && this.volume>0 && this.ctx.createBuffer) {
         const len=Math.max(1,Math.round(this.ctx.sampleRate*.09));
         const buffer=this.ctx.createBuffer(1,len,this.ctx.sampleRate);
@@ -146,7 +150,7 @@
     }
 
     compressionClick() {
-      this.tone(220,.035,.15,'triangle');
+      this.tone(220,.045,.23,'triangle');
     }
 
     update(state, nowMs) {
@@ -170,7 +174,7 @@
         if (cue.alarm!==this.prevAlarm) this.nextAlarmMs=nowMs;
         if (nowMs>=this.nextAlarmMs) {
           this.alarmPattern(cue.alarm);
-          this.nextAlarmMs=nowMs+(cue.alarm==='critical'?2800:cue.alarm==='warning'?5100:6600);
+          this.nextAlarmMs=nowMs+(cue.alarm==='critical'?1900:cue.alarm==='warning'?3500:5000);
         }
       } else this.nextAlarmMs=0;
       this.prevAlarm=cue.alarm;

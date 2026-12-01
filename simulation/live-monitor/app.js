@@ -166,6 +166,13 @@ function wire(){
     try{await audio.start();updateAudioUi()}catch(e){audio.stop();updateAudioUi('Audio unavailable: '+e.message)}
   };
   $('audioVolume').oninput=e=>{audio.setVolume(e.target.value);setText('audioVolumeText',String(audio.volume)+'%');if(audio.enabled)updateAudioUi()};
+  $('audioTestAlarm').onclick=async()=>{
+    try{
+      if(!audio.enabled) await audio.start(); // the test itself is an explicit user interaction
+      audio.alarmPattern('critical');
+      updateAudioUi('Critical training alarm preview · reduce volume if uncomfortable');
+    }catch(e){audio.stop();updateAudioUi('Audio unavailable: '+e.message)}
+  };
   $('audioPulse').onchange=e=>audio.pulseEnabled=e.target.checked;
   $('audioAlarms').onchange=e=>audio.alarmsEnabled=e.target.checked;
   $('audioShock').onchange=e=>audio.shockEnabled=e.target.checked;

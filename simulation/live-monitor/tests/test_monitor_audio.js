@@ -35,7 +35,22 @@ const ctx={state:'running',currentTime:0,sampleRate:48000,destination:{},resume:
 (async()=>{
 const audio=new MonitorAudio(()=>ctx);
 assert.equal(audio.enabled,false,'Audio disabled until user opts in');
+assert.equal(audio.volume,60,'Increased starting volume is still opt-in');
 await audio.start();
+const alarmTones=[];
+audio.tone=(...args)=>alarmTones.push(args);
+audio.alarmPattern('critical');
+assert.equal(alarmTones.length,5,'Critical alarm is a five-note two-burst pattern');
+assert.deepEqual(alarmTones.map(x=>x[4]),[0,.15,.30,.67,.82]);
+assert(alarmTones.every(x=>x[2]<=.60),'Critical pattern stays within capped per-voice gain');
+alarmTones.length=0;audio.alarmPattern('warning');
+assert.equal(alarmTones.length,3,'Warning pattern sounds distinct');
+alarmTones.length=0;audio.alarmPattern('technical');
+assert.equal(alarmTones.length,2,'Technical fault sounds distinct');
+audio.setVolume(500);
+assert.equal(audio.volume,100,'Volume slider never exceeds 100%');
+audio.setVolume(60);
+
 const emitted=[];
 audio.pulseBeep=()=>emitted.push('pulse');
 audio.alarmPattern=priority=>emitted.push(priority);
