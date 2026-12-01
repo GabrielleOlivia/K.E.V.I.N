@@ -101,3 +101,14 @@ The software has unit/integration tests for pressure no-breath vs disconnect, fu
 - [AHA/AAP, 2025 Pediatric Basic Life Support](https://cpr.heart.org/en/resuscitation-science/cpr-and-ecc-guidelines/pediatric-basic-life-support)
 - [Influence of head-neck posture in preterm neonates](https://pubmed.ncbi.nlm.nih.gov/8196994/)
 - User-supplied infant-physiology review (December 2026), a supporting discussion of expected physiologic *trends*, not specific minute-by-minute predictions or universal airway angles.
+
+## CPR rhythm / BPM readout (v3.2)
+
+The large **CPR RHYTHM** value next to the CPR trace is displayed in **BPM** for the training UI, but represents **compressions per minute (CPM)**, *not the ECG heart rate or spontaneous pulse*.
+
+- **Physical ToF mode:** after calibration and at least two detected downstroke events, the number is the live ToF-derived measured cycles/min. It estimates the rate from recent detection timestamps; the glowing dot flashes only when a NEW event is received from LIVE COM3. The pulse is never fabricated at the estimated rate. It shows `—` while waiting for calibration, a live target, or two real events. Once the hand stops and past events age out it reads **0 BPM**; sensor loss displays `—` instead of a misleading zero.
+- **Virtual CPR mode:** when instructor virtual CPR is enabled, the number shows the chosen **SIMULATED SET RATE** from the virtual rate slider. When it is disabled, the value is `—`.
+- Recorded or demo data are explicitly labelled **REPLAYED ToF** or **DEMO ToF**; they are not labelled as real-time physical signals.
+- The ToF's ~10 Hz update rate limits accuracy at faster movement speeds, and hand motion does not measure clinical CPR force/depth.
+
+Check the display logic with `node tests/test_cpr_rate_display.js` alongside the existing test suite.

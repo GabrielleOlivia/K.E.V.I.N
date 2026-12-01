@@ -92,3 +92,20 @@ footer{display:none}
 .audio-settings .switchline{padding:9px 2px}
 #audioState{display:block;color:#a6d9cd;margin-top:8px;line-height:1.45}
 @media (max-width:620px){.top-actions{flex-wrap:wrap}.audio-toggle{font-size:10px}}
+
+/* CPR rhythm: large numeric compressions-per-minute readout beside the live trace.
+   BPM is CPR hand/compression cadence, NOT spontaneous cardiac heart rate. */
+.cpr-chart-wrap{grid-template-columns:minmax(0,1fr) 170px}
+.cpr-rhythm-meter{gap:1px;padding-left:12px;min-width:0}
+.cpr-rhythm-meter>span{font-size:9px;letter-spacing:1px;color:#bfa9eb;font-weight:800}
+.cpr-rate-readout{display:flex;align-items:baseline;gap:4px;line-height:1}
+.cpr-rhythm-meter .cpr-rate-readout strong{font-size:29px;letter-spacing:-.7px;font-variant-numeric:tabular-nums;color:#d9bdff;line-height:1.04}
+.cpr-rate-unit{font-size:10px;color:#b9a6d8}
+.cpr-beat-light{width:9px;height:9px;border-radius:50%;background:#494057;align-self:center;margin-left:auto;transition:background .08s,box-shadow .08s}
+.cpr-beat-light.on{background:#e5bfff;box-shadow:0 0 0 4px #a381ff35,0 0 17px #af7bff}
+.cpr-rate-source{font-size:8px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:145px;color:#a89cbe!important}
+.cpr-count-strip{display:flex;align-items:baseline;gap:7px;min-width:0}
+.cpr-count-strip span{font-size:9px!important;letter-spacing:.3px}
+.cpr-rhythm-meter .cpr-count-strip strong{font-size:13px!important;font-weight:700;color:#d8bfff;line-height:1}
+.cpr-panel #cprDepth{font-size:9px;color:#d0b6ff}
+@media (max-width:720px){.cpr-chart-wrap{grid-template-columns:minmax(0,1fr) 110px}.cpr-rhythm-meter{padding-left:7px}.cpr-rhythm-meter .cpr-rate-readout strong{font-size:24px}.cpr-beat-light{width:7px;height:7px}}

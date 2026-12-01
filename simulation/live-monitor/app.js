@@ -2,6 +2,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 let state = null, lastSample = null, boot = performance.now(), shockFlashUntil = 0;
+let lastTofCprEvent = null, physicalCprWasLive = false, cprFlashUntil = 0;
 let busy = false;
 const audio = new window.KevinMonitorAudio.MonitorAudio();
 const css = {ecg:'#5de5a6',pleth:'#43c5e9',resp:'#f6c271',cpr:'#bea4fa',pressure:'#6de7b2',tof:'#54bded',imu:'#cbb5ff'};
@@ -45,7 +46,25 @@ function paint(s){
   document.querySelector('.cpr-panel').classList.toggle('physical',physical);
   setText('cprLiveLabel',physical?(mc.detected?(s.source==='serial'?'LIVE MOTION':s.source==='replay'?'REPLAY MOTION':'DEMO MOTION'):'ToF '+mc.status):(p.cpr?'SIM CPR ON':'CPR OFF'));
   $('cprLiveLabel').style.color=physical?'#d7c6ff':p.cpr?'#c5b6ff':'#8c84a1';
-  setText('cprValue',physical?`${mc.rate_cpm} detected cycles/min`:`${p.cpr_rate} simulated/min`);
+  const cprRate = window.KevinCprRate.readout(s);
+  setText('cprBpmNum',cprRate.value);
+  setText('cprBpmSource',cprRate.source);
+  setText('cprValue',cprRate.value==='—'?'CPR rate not yet measurable':`${cprRate.value} compressions/min · ${cprRate.source}`);
+  const livePhysicalCpr = physical && s.source==='serial' && inputs.tof?.state==='LIVE' && mc.fresh &&
+    mc.reference_mm!=null && s.read_enabled;
+  const recentEvents = mc.pulse_events||[];
+  const latestEvent = recentEvents.length ? recentEvents[recentEvents.length-1] : null;
+  if (!livePhysicalCpr) {
+    physicalCprWasLive = false;
+    lastTofCprEvent = null;
+    cprFlashUntil = 0;
+  } else {
+    // First live poll initializes the event marker; it must not replay old events.
+    if (physicalCprWasLive && latestEvent != null && latestEvent !== lastTofCprEvent)
+      cprFlashUntil = performance.now()+230;
+    lastTofCprEvent = latestEvent;
+    physicalCprWasLive = true;
+  }
   setText('cprModeLabel',physical?(s.cpr_target==='hand'?'HAND PRESS EVENTS · FROM B1':'MANIKIN TARGET EVENTS · FROM B1'):'VIRTUAL CPR OFF UNLESS ACTIVATED');
   $('cprButton').textContent=p.cpr&&!physical?'■ Stop optional virtual CPR':'▶ Start optional virtual CPR';
   $('cprButton').disabled=physical;
@@ -249,6 +268,6 @@ function drawRespiration(s,now){
  ctx.font='9px Segoe UI';ctx.fillStyle='#f6cf84';ctx.fillText('REAL A2 ΔADC · full rise+return events counted',5,13);
 }
 function drawSpark(id, values, color){const {ctx,w,h}=fit($(id));ctx.clearRect(0,0,w,h);ctx.strokeStyle=color;ctx.lineWidth=1.5;if(!values||values.length<2)return;let a=values.map(v=>Array.isArray(v)?v[0]:v).filter(v=>Number.isFinite(v));if(a.length<2)return;let min=Math.min(...a),max=Math.max(...a);if(max-min<3){max+=2;min-=2}let px=0;ctx.beginPath();a.forEach((v,i)=>{const x=i/(a.length-1)*w,y=h-5-(v-min)/(max-min)*(h-10);if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);px=x});ctx.stroke()}
-function loop(){if(state){const now=performance.now(),p=state.patient;audio.update(state,now);drawSignal('ecgCanvas','ecg',css.ecg,now,p);drawSignal('plethCanvas','pleth',css.pleth,now,p);drawRespiration(state,now);if(state.links.tof_cpr)drawPhysicalCpr('cprCanvas',state.cpr_motion,css.cpr);else drawSignal('cprCanvas','cpr',css.cpr,now,p);drawSpark('pressureChart',state.history.pressure,css.pressure);drawSpark('tofChart',state.history.tof,css.tof);drawSpark('imuChart',state.history.imu,css.imu);if(now<shockFlashUntil){$('alertBar').style.boxShadow='0 0 28px #ff8eac99'}else $('alertBar').style.boxShadow='none';}requestAnimationFrame(loop)}
+function loop(){if(state){const now=performance.now(),p=state.patient;$('cprBeatLed').classList.toggle('on',now<cprFlashUntil);audio.update(state,now);drawSignal('ecgCanvas','ecg',css.ecg,now,p);drawSignal('plethCanvas','pleth',css.pleth,now,p);drawRespiration(state,now);if(state.links.tof_cpr)drawPhysicalCpr('cprCanvas',state.cpr_motion,css.cpr);else drawSignal('cprCanvas','cpr',css.cpr,now,p);drawSpark('pressureChart',state.history.pressure,css.pressure);drawSpark('tofChart',state.history.tof,css.tof);drawSpark('imuChart',state.history.imu,css.imu);if(now<shockFlashUntil){$('alertBar').style.boxShadow='0 0 28px #ff8eac99'}else $('alertBar').style.boxShadow='none';}requestAnimationFrame(loop)}
 wire();poll();setInterval(poll,260);requestAnimationFrame(loop);
 })();
