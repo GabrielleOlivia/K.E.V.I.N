@@ -403,11 +403,19 @@ void servicePressure(uint32_t now) {
     }
     pressurePending = false;
     const int16_t raw = static_cast<int16_t>((static_cast<uint16_t>(hi) << 8) | lo);
+    const bool adcRailClipped = (raw == 32767 || raw == -32768);
     Serial.print("# pressure,t_ms=");
     Serial.print(millis());
     Serial.print(",raw_adc=");
     Serial.print(raw);
-    Serial.println(",valid=1,pressure_calibrated=0");
+    if (adcRailClipped) {
+      // The MCP3426 ADC cannot resolve a pressure-related signal beyond
+      // its conversion rails; do not silently pass clipped readings as valid.
+      // This does NOT establish the attached transducer's safe pressure range.
+      Serial.println(",valid=0,pressure_calibrated=0,reason=adc_rail_clipped");
+    } else {
+      Serial.println(",valid=1,pressure_calibrated=0");
+    }
     return;
   }
 
