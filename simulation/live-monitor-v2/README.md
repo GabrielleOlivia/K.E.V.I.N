@@ -2,9 +2,27 @@
 
 **A local browser training simulator that can read physical SAMD21 A2 pressure, B1 VL6180X ToF distance and B2 head BHI360/BMM350 acceleration live over COM3 (115200 baud).** It displays real raw sensor measurements and can count *actual motion cycles* observed by a fixed ToF sensor while producing synthetic, linked monitor vital signs (ECG, HR, SpO2, RR, EtCO2, BP). No physical ECG, SpO2, flowmeter, force sensor or shock generator is connected. **Not for patients or real clinical assessment.**
 
+## Git checkout (one time)
+```powershell
+cd "$env:USERPROFILE\Documents\KEVIN-Four"
+git fetch origin
+git switch feature/live-simulator-v2-2026-12-01
+cd simulation\live-monitor-v2
+py -3 -m pip install -r requirements-serial.txt
+py -3 server.py
+```
+Browser: http://127.0.0.1:8765/. Stop the server with Ctrl+C. Close PlatformIO Serial Monitor first, because it competes for COM3.
+
+## After the initial checkout (every day)
+```powershell
+cd "$env:USERPROFILE\Documents\KEVIN-Four\simulation\live-monitor-v2"
+py -3 server.py
+```
+To fetch future simulator updates, from the Git repo root use `git pull --ff-only` on this branch. If you have local edits, commit or stash them before switching branches or pulling.
+
 ## Quick start on Windows (Python 3)
 
-1. Extract the ZIP and open the `kevin_live_monitor_v2` folder.
+1. Clone or fetch the `feature/live-simulator-v2-2026-12-01` branch and open `simulation/live-monitor-v2` (no ZIP extraction required).
 2. If you haven't installed it already, double-click `install_serial_windows.bat` or run `py -3 -m pip install pyserial`. This is needed for LIVE COM3 but not offline replay/demo.
 3. Safely connect the SAMD21 SensorHub with the same checked electrical pinout as the bench tests (A2 pressure MCP3426 `0x68`, B1 ToF VL6180X `0x29`, B2 head BHI360 `0x28` and BMM350 `0x14`). **Power off before moving/reseating sensor leads; do not hotplug.**
 4. **Close PlatformIO Serial Monitor** (`Ctrl+C`). COM3 cannot normally be used by both programs simultaneously.
