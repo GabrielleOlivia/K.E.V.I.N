@@ -265,8 +265,14 @@ void serviceImu(Imu &node, uint32_t now) {
     node.ready = false;
     return; // no stale values will be emitted as valid
   }
-  if (now - node.lastSample > 2000 && now - node.lastWarn > 2000) {
-    node.lastWarn = now;
+  // FIFO callbacks timestamp fresh samples with millis(), which may advance
+  // beyond 'now' (captured BEFORE processing FIFO). Subtracting unsigned
+  // now - lastSample would underflow and falsely announce IMU_STALE.
+  // Compute age AFTER processing and use that later timestamp consistently.
+  const uint32_t afterPoll = millis();
+  if (afterPoll - node.lastSample > 2000 &&
+      afterPoll - node.lastWarn > 2000) {
+    node.lastWarn = afterPoll;
     Serial.print("# IMU_STALE role="); Serial.println(node.role);
   }
 }
