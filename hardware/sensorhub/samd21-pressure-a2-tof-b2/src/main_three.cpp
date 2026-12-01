@@ -25,6 +25,10 @@ constexpr uint8_t kTofSda = 28;      // PA12 SERCOM2
 constexpr uint8_t kTofScl = 39;      // PA13 SERCOM2
 constexpr uint8_t kPressureAddr = 0x68;
 constexpr uint8_t kPressureConfig = 0x88;
+// Empirical noise-classification tolerance only; NOT a pressure calibration.
+constexpr int32_t kZeroMarginCounts = 10;
+constexpr int32_t kZeroMaxSpreadCounts = 20;
+constexpr uint8_t kZeroSampleCount = 30; // ~4.5 s at 150 ms period
 constexpr uint32_t kPressurePeriodMs = 150;
 constexpr uint32_t kPressureWaitMs = 110;
 constexpr uint32_t kPressurePollMs = 10;
@@ -43,6 +47,12 @@ TwoWire pressureBus(&sercom1, kPressureSda, kPressureScl);
 TwoWire tofBus(&sercom2, kTofSda, kTofScl);
 vl6180x::Device tof(tofBus);
 
+bool zeroReady = false;
+bool zeroCapturing = false;
+int32_t zeroSum = 0;
+uint8_t zeroCount = 0;
+int16_t zeroMin = 32767, zeroMax = -32768;
+int32_t zeroAdc = 0;
 bool pressurePresent = false;
 bool pressurePending = false;
 bool tofReady = false;
@@ -349,6 +359,9 @@ void status() {
 }
 
 void pressureFault(const char *reason, uint8_t code) {
+  // A transport failure invalidates a prior zero reference.
+  zeroReady = false;
+  zeroCapturing = false;
   pressurePending = false;
   pressurePresent = false;
   lastPressureProbeMs = millis();
@@ -358,6 +371,21 @@ void pressureFault(const char *reason, uint8_t code) {
   Serial.println(code);
 }
 
+// Call 'z' only after verifying the MPXV5010GP port is vented to room air.
+void requestPressureZero() {
+  if (!usePressure || !acquisitionStarted || !streaming || !pressurePresent) {
+    Serial.println("# PRESSURE_ZERO_REJECTED reason=pressure_not_streaming");
+    return;
+  }
+  zeroCapturing = true;
+  zeroReady = false;
+  zeroCount = 0;
+  zeroSum = 0;
+  zeroMin = 32767;
+  zeroMax = -32768;
+  Serial.println("# PRESSURE_ZERO_STARTED vent_port_to_room_air keep_sensor_untouched");
+}
+
 // Emits 1 raw ADC row after MCP3426 conversion has completed.
 // Invalid, stale and partial reads are never silently interpreted as zero.
 void servicePressure(uint32_t now) {
@@ -365,7 +393,12 @@ void servicePressure(uint32_t now) {
     if (now - lastPressureProbeMs >= kRetryMs) {
       lastPressureProbeMs = now;
       pressurePresent = wireStatus(pressureBus, kPressureAddr) == 0;
-      if (pressurePresent) Serial.println("# PRESSURE_RECONNECTED A2 0x68");
+      if (pressurePresent) {
+        zeroReady = false;
+        zeroCapturing = false;
+        Serial.println("# PRESSURE_RECONNECTED A2 0x68");
+        Serial.println("# PRESSURE_ZERO_RESET reason=transport_reconnected");
+      }
       else Serial.println("# PRESSURE_ABSENT A2 0x68");
     }
     return;
@@ -404,17 +437,51 @@ void servicePressure(uint32_t now) {
     pressurePending = false;
     const int16_t raw = static_cast<int16_t>((static_cast<uint16_t>(hi) << 8) | lo);
     const bool adcRailClipped = (raw == 32767 || raw == -32768);
+    if (zeroCapturing) {
+      if (adcRailClipped) {
+        zeroCapturing = false;
+        Serial.println("# PRESSURE_ZERO_REJECTED reason=adc_rail_clipped");
+      } else {
+        if (raw < zeroMin) zeroMin = raw;
+        if (raw > zeroMax) zeroMax = raw;
+        zeroSum += raw;
+        ++zeroCount;
+        if (static_cast<int32_t>(zeroMax) - zeroMin > kZeroMaxSpreadCounts) {
+          zeroCapturing = false;
+          Serial.println("# PRESSURE_ZERO_REJECTED reason=unstable_samples");
+        } else if (zeroCount >= kZeroSampleCount) {
+          zeroAdc = (zeroSum + zeroCount / 2) / zeroCount;
+          zeroCapturing = false;
+          zeroReady = true;
+          Serial.print("# PRESSURE_ZERO_READY baseline_adc=");
+          Serial.print(zeroAdc);
+          Serial.print(" margin_adc=");
+          Serial.print(kZeroMarginCounts);
+          Serial.print(" observed_range_adc=");
+          Serial.println(static_cast<int32_t>(zeroMax) - zeroMin);
+        }
+      }
+    }
     Serial.print("# pressure,t_ms=");
     Serial.print(millis());
     Serial.print(",raw_adc=");
     Serial.print(raw);
     if (adcRailClipped) {
-      // The MCP3426 ADC cannot resolve a pressure-related signal beyond
-      // its conversion rails; do not silently pass clipped readings as valid.
-      // This does NOT establish the attached transducer's safe pressure range.
-      Serial.println(",valid=0,pressure_calibrated=0,reason=adc_rail_clipped");
+      // A rail code must never be treated as a valid pressure sample.
+      Serial.println(",valid=0,pressure_calibrated=0,pressure_state=CLIPPED,reason=adc_rail_clipped");
     } else {
-      Serial.println(",valid=1,pressure_calibrated=0");
+      Serial.print(",valid=1,pressure_calibrated=0,pressure_state=");
+      if (!zeroReady) {
+        Serial.println(zeroCapturing ? "ZERO_CAPTURING" : "ZERO_UNSET");
+      } else {
+        const int32_t delta = static_cast<int32_t>(raw) - zeroAdc;
+        Serial.print(delta > kZeroMarginCounts ? "ABOVE_BASELINE" :
+                     delta < -kZeroMarginCounts ? "BELOW_BASELINE" : "BASELINE");
+        Serial.print(",baseline_adc=");
+        Serial.print(zeroAdc);
+        Serial.print(",delta_adc=");
+        Serial.println(delta);
+      }
     }
     return;
   }
@@ -503,7 +570,7 @@ void help() {
   Serial.println("# Ports: A2 pressure 0x68; B1 ToF 0x29; B2 HEAD BHI 0x28 BMM 0x14; chest NOT CONNECTED");
   Serial.println("# c=initialize buses, i=scan twice, s=verify head IMU IDs");
   Serial.println("# m=boot ONLY B2 head BHI360; g=start pressure+ToF acquisition");
-  Serial.println("# p=pause/resume acquisition; h=help");
+  Serial.println("# p=pause/resume acquisition; z=record room-air pressure zero (30 stable samples); h=help");
   Serial.println("# Uses uncalibrated sensor data for infant manikin SIMULATION ONLY");
 }
 bool linesReleased(uint8_t sda, uint8_t scl, const char *name) {
@@ -603,6 +670,7 @@ void loop() {
       Serial.print("# THREE_SCAN_OK consecutive="); Serial.println(goodScans);
     } else Serial.println("# SELECT_BOTH_BUSES_FIRST c");
   } else if (c == 'g') startAcquisition();
+  else if (c == 'z') requestPressureZero();
   else if (c == 'p' && acquisitionStarted) {
     streaming = !streaming;
     pressurePending = false;  // discard any conversion from before the pause
