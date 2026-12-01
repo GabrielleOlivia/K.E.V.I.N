@@ -46,6 +46,9 @@ vl6180x::Device tof(tofBus);
 bool pressurePresent = false;
 bool pressurePending = false;
 bool tofReady = false;
+// A failed init is latched so we do not repeatedly write an unresponsive sensor.
+// A full power-off restores its initial reset state and clears this flag.
+bool tofInitFaultLatched = false;
 bool usePressure = false;
 bool useTof = false;
 bool acquisitionStarted = false;
@@ -423,6 +426,7 @@ void servicePressure(uint32_t now) {
 }
 
 void identifyTof() {
+  if (tofInitFaultLatched) return;
   lastTofProbeMs = millis();
   tofReady = false;
   if (!tof.present()) {
@@ -445,7 +449,16 @@ void identifyTof() {
     while (true) delay(1000);
   }
   if (!tof.init()) {
-    Serial.println("# TOF_INIT_FAILED B1");
+    tofInitFaultLatched = true;
+    Serial.print("# TOF_INIT_FAILED B1 stage=");
+    Serial.print(tof.lastInitStage());
+    Serial.print(" reg=0x");
+    Serial.print(tof.lastInitRegister(), HEX);
+    Serial.print(" wire_status=");
+    Serial.print(tof.lastIoCode());
+    Serial.print(" fresh=");
+    Serial.println(tof.lastFresh());
+    Serial.println("# TOF_INIT_RETRY_DISABLED power_cycle_after_inspecting_log");
     return;
   }
   tofReady = true;
@@ -454,6 +467,7 @@ void identifyTof() {
 }
 
 void serviceTof(uint32_t now) {
+  if (tofInitFaultLatched) return;
   if (!tofReady) {
     if (now - lastTofProbeMs >= kRetryMs) identifyTof();
     return;
