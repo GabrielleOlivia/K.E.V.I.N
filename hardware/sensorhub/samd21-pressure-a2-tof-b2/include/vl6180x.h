@@ -36,6 +36,14 @@ class Device {
 public:
     explicit Device(TwoWire &bus, uint8_t address = ADDRESS) : bus_(bus), address_(address) {}
 
+    // Last transaction error and init step are for bench diagnostics only.
+    // 0=ACK/success, 2=address NACK, 3=data NACK, 4=other Wire error,
+    // 0xFE=short I2C read; exact meanings depend on Wire implementation.
+    const char *lastInitStage() const { return lastInitStage_; }
+    uint16_t lastInitRegister() const { return lastInitRegister_; }
+    uint8_t lastIoCode() const { return lastIoCode_; }
+    uint8_t lastFresh() const { return lastFresh_; }
+
     // true if the device acknowledges its address.
     bool present() {
         bus_.beginTransmission(address_);
@@ -46,10 +54,12 @@ public:
         bus_.beginTransmission(address_);
         bus_.write((uint8_t)(reg >> 8));
         bus_.write((uint8_t)(reg & 0xFF));
-        if (bus_.endTransmission() != 0) {
+        lastIoCode_ = bus_.endTransmission();
+        if (lastIoCode_ != 0) {
             return false;
         }
         if (bus_.requestFrom(address_, (uint8_t)1) != 1) {
+            lastIoCode_ = 0xFE;
             while (bus_.available()) {
                 bus_.read();
             }
@@ -64,7 +74,8 @@ public:
         bus_.write((uint8_t)(reg >> 8));
         bus_.write((uint8_t)(reg & 0xFF));
         bus_.write(value);
-        return bus_.endTransmission() == 0;
+        lastIoCode_ = bus_.endTransmission();
+        return lastIoCode_ == 0;
     }
 
     // Mandatory private settings (AN4545 §"SR03 settings") plus the
@@ -95,22 +106,41 @@ public:
             {0x001C, 0x31},  // SYSRANGE__MAX_CONVERGENCE_TIME (49 ms)
             {0x02A3, 0x00},  // INTERLEAVED_MODE__ENABLE: off
         };
+        lastInitStage_ = "read_fresh_out_of_reset";
+        lastInitRegister_ = SYSTEM__FRESH_OUT_OF_RESET;
+        lastFresh_ = 0xFF;  // unknown until read succeeds
         uint8_t fresh = 0;
-        if (!read8(SYSTEM__FRESH_OUT_OF_RESET, fresh) || fresh > 1) {
+        if (!read8(SYSTEM__FRESH_OUT_OF_RESET, fresh)) {
+            return false;
+        }
+        lastFresh_ = fresh;
+        if (fresh > 1) {
+            lastInitStage_ = "unexpected_fresh_out_of_reset";
             return false;
         }
         if (fresh == 1) {
-            for (const auto &s : kSettings) {
-                if (!write8(s[0], (uint8_t)s[1])) {
+            for (const auto &setting : kSettings) {
+                lastInitStage_ = "write_initialization_setting";
+                lastInitRegister_ = setting[0];
+                if (!write8(setting[0], (uint8_t)setting[1])) {
                     return false;
                 }
             }
+            lastInitStage_ = "clear_fresh_out_of_reset";
+            lastInitRegister_ = SYSTEM__FRESH_OUT_OF_RESET;
             if (!write8(SYSTEM__FRESH_OUT_OF_RESET, 0x00)) {
                 return false;
             }
         }
         // A completed shot may still be latched after a timeout or MCU reset.
-        return write8(SYSTEM__INTERRUPT_CLEAR, 0x07);
+        lastInitStage_ = "clear_previous_interrupt";
+        lastInitRegister_ = SYSTEM__INTERRUPT_CLEAR;
+        if (!write8(SYSTEM__INTERRUPT_CLEAR, 0x07)) {
+            return false;
+        }
+        lastInitStage_ = "ok";
+        lastInitRegister_ = 0;
+        return true;
     }
 
     // Single-shot range measurement. Returns false on bus error or timeout.
@@ -156,6 +186,10 @@ public:
 private:
     TwoWire &bus_;
     uint8_t address_;
+    const char *lastInitStage_ = "not_started";
+    uint16_t lastInitRegister_ = 0;
+    uint8_t lastIoCode_ = 0xFF;
+    uint8_t lastFresh_ = 0xFF;
 };
 
 }  // namespace vl6180x
