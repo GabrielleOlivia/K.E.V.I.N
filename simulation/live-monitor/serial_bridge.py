@@ -20,8 +20,9 @@ def parse_line(line):
                 return ('pressure', v)
             if kind == 'tof' and fields.get('err') == '0':
                 return ('tof', float(fields['raw_mm']))
-            if kind == 'accel' and fields.get('sensor') == 'head':
-                return ('imu', (int(fields['x_raw']), int(fields['y_raw']), int(fields['z_raw'])))
+            if kind == 'accel' and fields.get('sensor') in ('head', 'chest'):
+                xyz = (int(fields['x_raw']), int(fields['y_raw']), int(fields['z_raw']))
+                return ('imu' if fields['sensor'] == 'head' else 'imu_chest', xyz)
         except (ValueError, KeyError):
             return None
     if s.startswith('PRESSURE_SAMPLE_INVALID'):
@@ -32,7 +33,12 @@ def parse_line(line):
         return ('fault_tof', s)
     if s.startswith(('IMU_READY', 'HEAD_IMU_READY')):
         return ('info', s)
-    if s.startswith(('STATUS ', 'SCAN_', 'THREE_SCAN_OK', 'TOF_READY', 'PRESSURE_PRESENT', 'HEAD_IMU_IDS_OK', 'HEAD_IMU_IDS_FAILED', 'HEAD_IMU_START_BLOCKED')):
+    if s.startswith(('KEVIN ', 'STATUS ', 'SCAN_', 'THREE_SCAN_OK', 'TWO_BUS_SCAN_OK',
+                     'TOF_READY', 'TOF_INIT_FAILED', 'PRESSURE_PRESENT', 'PRESSURE_DISABLED',
+                     'HEAD_IMU_IDS_OK', 'HEAD_IMU_IDS_FAILED', 'HEAD_IMU_START_BLOCKED',
+                     'FOUR_IMU_IDS_OK', 'FOUR_IMU_IDS_FAILED', 'IMU_BOOT_RESULT',
+                     'IMU_PARTIAL_FAILURE', 'IMU_FAULT', 'IMU_BOOT_DIAG', 'ACQUIRE_START',
+                     'ACQUIRE_BLOCKED', 'IMU_START_BLOCKED')):
         return ('info', s)
     return None
 
