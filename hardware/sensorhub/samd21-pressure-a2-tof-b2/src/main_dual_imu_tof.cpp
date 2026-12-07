@@ -368,33 +368,6 @@ bool scanBus(TwoWire &bus, const char *name) {
   Serial.print(" pass="); Serial.println(ok ? 1 : 0);
   return ok;
 }
-bool scanBackbone() {
-  Serial.println("# SCAN_START bus=Backbone");
-  bool pressure = false;
-  uint8_t count = 0, unexpected = 0;
-  for (uint8_t addr = 0x08; addr <= 0x77; ++addr) {
-    const uint8_t code = wireStatus(pressureBus, addr);
-    if (code == 0) {
-      ++count;
-      Serial.print("# SCAN_FOUND bus=Backbone address=0x");
-      if (addr < 16) Serial.print('0');
-      Serial.println(addr, HEX);
-      if (addr == kPressureAddr) pressure = true;
-      else ++unexpected;
-      if (unexpected >= 8) {
-        Serial.println("# STOP_FALSE_ACK_PATTERN Backbone");
-        return false;
-      }
-    } else if (code != 2 && code != 3) {
-      Serial.print("# STOP_WIRE_ERROR bus=Backbone code="); Serial.println(code);
-      return false;
-    }
-  }
-  const bool ok = count == 1 && pressure && unexpected == 0;
-  Serial.print("# SCAN_END bus=Backbone count="); Serial.print(count);
-  Serial.print(" pass="); Serial.println(ok ? 1 : 0);
-  return ok;
-}
 void printAck(int code) {
   if (code < 0) Serial.print("off");
   else Serial.print(code == 0 ? 1 : 0);
