@@ -306,9 +306,16 @@ void serviceImu(Imu &node, uint32_t now) {
     node.ready = false;
     return; // no stale values will be emitted as valid
   }
-  if (now - node.lastSample > 2000 && now - node.lastWarn > 2000) {
-    node.lastWarn = now;
-    Serial.print("# IMU_STALE role="); Serial.println(node.role);
+  // FIFO parsing may invoke onAccelerometer() and update lastSample after
+  // the timestamp passed into serviceImu() was sampled. Using the earlier
+  // timestamp in unsigned subtraction can wrap and cause false STALE reports
+  // even when valid XYZ samples are arriving.
+  const uint32_t checkedAt = millis();
+  const uint32_t sampleAgeMs = checkedAt - node.lastSample;
+  if (sampleAgeMs > 2000 && checkedAt - node.lastWarn > 2000) {
+    node.lastWarn = checkedAt;
+    Serial.print("# IMU_STALE role="); Serial.print(node.role);
+    Serial.print(" age_ms="); Serial.println(sampleAgeMs);
   }
 }
 
