@@ -89,6 +89,12 @@ The previous `IMU_STALE role=head` messages were likely a false diagnostic: the 
 
 **No physical pressure** was read in this test, by design. The dashboard should keep default/synthetic respiratory vitals visibly labeled.
 
+## 13:41 physical hand-target test — ToF confirmed measuring distance
+
+The user's next COM3 log showed repeated VL6180X **valid ranging** as a hand was placed in front of the sensor. Representative frames: `158, 167, 177, 179 mm`, then `87, 79, 46, 30, 50, 52 mm`, then a stable cluster of `24–30 mm`, all with `err=0,valid=1`. Retreating the hand returned values such as `49, 67, 74, 77, 117, 118 mm`. Thus **B1 is confirmed capable of physical distance measurement**, not merely replying on I2C. Earlier `255,valid=0` frames were invalid because ranging lacked usable optical returns; don't equate them to a sensor failure without controlling target and lighting. Hand movement is **not validated chest compression depth**.
+
+Head B2 again streamed valid acceleration. Chest A1 again showed `stage=boot code=-5`, `boot_status=0x18`, `verify_done=0`, `error_value=0x1B`, `debug_state=0x0B`. Its read-only comparison after the failed boot showed head `boot_status=0x38 verify_done=1 error_value=0 debug_state=0xBF` vs chest `0x18 verify_done=0 error_value=0x1B debug_state=0x0B`. Per Bosch BHI360 datasheet, error value `0x1B` means **Fatal Firmware Error**, and debug state `0x0B` is within the **bootloader** range; this does not prove which electrical, transfer or on-chip fault caused it. See [Bosch sensor datasheet](https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bhi360-ds000.pdf) and [Bosch SensorAPI documentation](https://github.com/boschsensortec/BHI360_SensorAPI). Keep power/wiring safety gate, and do not silently substitute synthetic chest data.
+
 ## Rollback
 
 The original four-sensor source, `src/main_four_backbone.cpp`, and build environment, `kevin_four_backbone`, are untouched. Switching branches does not flash a board. Do not flash the four-sensor build into an electrically unverified full hookup. No edits to device firmware were made remotely by creating this branch.
