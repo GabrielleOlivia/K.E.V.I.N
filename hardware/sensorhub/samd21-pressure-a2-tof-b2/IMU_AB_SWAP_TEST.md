@@ -62,3 +62,18 @@ Power down fully before returning sensors to their original configuration and th
 The result is suggestive, not definitive: original cabling may move with the PCB, the addressed HSDO strap may depend on the connection, and both positions may share unseen failures. Avoid changing additional factors during the test.
 
 For context: BHI360 chooses address `0x28/0x29` using HSDO (Bosch BHI360 datasheet), while VL6180X defaults to `0x29` (ST VL6180X datasheet). **B1 must remain unplugged for this build**.
+
+## Actual A/B swap test, 2026-12-07 14:10 — physical outcomes
+
+User confirmed **B1 VL6180X ToF unplugged** for this run, but later clarified **pressure module still physically connected** (its exact port not established in the latest message). **The printed `pressure=DISCONNECTED` is only a software statement; it does not prove a cable or supply has been disconnected.** Halt further power-on tests until technician confirms pressure port, power/pinout and makes the damaged A2 area safe. In particular, if connected to an electrically unverified Backbone, its powered connection remains an uncontrolled electrical variable even though the firmware never starts its I2C bus.
+
+With physical HEAD PCB moved B2→A1 and physical CHEST PCB moved A1→B2:
+- Two clean scans on A1 and B2 (`SWAP_SCAN_OK consecutive=2`).
+- Head BHI360 `0x28` ID `0x7A`, BMM350 `0x14` ID `0x33`: valid.
+- Chest BHI360 `0x29` ID `0x7A`, BMM350 `0x15` ID `0x33`: valid.
+- Both 82,648-byte firmware upload attempts reached their final offsets, but those offsets alone do **not** establish verified RAM contents.
+- Head BHI360 on A1 successfully returned kernel `2380`, `IMU_READY`, `ready=1`; raw XYZ frames actually streamed.
+- Chest BHI360 on B2 returned `stage=boot code=-5`, `boot_status=0x18 verify_done=0 verify_error=0 error_value=0x1B debug_state=0x0B`, `ready=0`.
+- Read-only `d` check: head `boot_status=0x38 verify_done=1 verify_error=0 error_value=0 debug_state=0xBF`; chest remained `0x18,verify_done=0,error_value=0x1B,debug_state=0x0B`.
+
+**Evidence-based conclusion:** in the tested setup the failure followed the physical **CHEST PCB** from A1 to B2 while physical HEAD PCB booted on both ports. This substantially reduces likelihood of an A1-only firmware/pin-mux defect. It does **not** uniquely identify failed silicon: board-mounted passives/regulation, cabling, strap signal, power drop during upload, soldering, or persistent board-specific firmware configuration remain possible. Further investigation should be under lab supervision with a known verified isolated supply/cable and a measurement of voltage integrity during boot, rather than repeated upload attempts. Physical pressure cable must be addressed before more powered comparisons.
