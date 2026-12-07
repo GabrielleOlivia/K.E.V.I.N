@@ -105,6 +105,9 @@ function paint(s){
   for(const key of ['ecg','hr','spo2','rr','etco2','bp']){const el=$('source_'+key);if(el)el.textContent=p.vital_sources?.[key]||'SYNTHETIC';}
   setText('neckValue',`${p.neck_angle_deg}° relative tilt · ${s.links.head?'sensor-linked':'default'}`);
   setText('headAirwayState',s.sensors.imu.state==='LIVE'?'LIVE IMU TILT':s.sensors.imu.state==='RECORDED'?'RECORDED IMU TILT':'DEFAULT NEUTRAL');
+  for(const [id,key] of [['sPressure','pressure'],['sTof','tof'],['sImu','imu'],['sImuChest','imu_chest']]){
+    if($(id) && document.activeElement!==$(id)) $(id).checked=!!s.sensor_enabled[key];
+  }
   $('serialBox').hidden=s.source!=='serial';
   $('connectBtn').textContent=s.serial_connected?'Connected':'Connect';
   $('speed').disabled=s.source==='serial';
@@ -115,7 +118,7 @@ function paint(s){
   setText('appStatus',s.source==='serial'?(s.serial_connected?'COM PORT CONNECTED':'COM NOT CONNECTED'):'LOCAL SIMULATOR ACTIVE');
   setText('initStage',s.auto_stage||'MANUAL');
   $('liveSetupBanner').classList.toggle('connected',s.source==='serial'&&s.serial_connected);
-  setText('liveBannerMessage',s.source==='serial'?(s.serial_connected?`Physical setup: ${s.auto_stage}. A1 chest, B1 ToF, B2 head are reported individually; pressure is disabled for the two-bus build.`:'Select Connect + start sensors after closing PlatformIO Serial Monitor.'): 'NOT LIVE: replay/demo selected. Choose LIVE COM3 to measure physical motion.');
+  setText('liveBannerMessage',s.source==='serial'?(s.serial_connected?`Physical setup: ${s.auto_stage}. ${s.firmware_mode==='dual_imu_tof'?'A1 chest, B1 ToF, B2 head; pressure deliberately OFF.':'Check the sensor status cards for live readings.'}`:'Select Connect + start sensors after closing PlatformIO Serial Monitor.'): 'NOT LIVE: replay/demo selected. Choose LIVE COM3 to measure physical motion.');
   $('bannerConnect').textContent=s.serial_connected&&s.source==='serial'?'● COM3 connected':'Connect + start sensors';
   $('bannerConnect').disabled=s.serial_connected&&s.source==='serial';
   $('connectBtn').disabled=s.serial_connected;
