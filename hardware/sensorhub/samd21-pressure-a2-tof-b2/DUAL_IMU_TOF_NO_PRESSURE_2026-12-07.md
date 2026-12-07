@@ -79,6 +79,16 @@ Open `http://127.0.0.1:8765/` (local computer). The simulator and PlatformIO mon
 
 Do not let the desktop simulator and serial monitor both open COM3 simultaneously.
 
+## Observed hardware outcome, 2026-12-07 13:31 (user's COM3 log)
+
+The two-bus firmware started and passed two scans. IDs for both IMUs were valid. Real head BHI360 successfully loaded its 82,648-byte firmware and reported kernel 2380, then generated valid acceleration frames. The chest IMU accepted the same upload attempts but failed at `bhi360_boot_from_ram()`: `code=-5`, `boot_status=0x18`, `verify_done=0`, `verify_error=0`, `error_value=0x1B`, `debug_state=0x0B`. **This does not identify a proven component-level fault**; don't retry firmware boot repeatedly or swap unknown cables under power. `d` reads the existing boot/debug registers without a new upload and is the next diagnostic command, after the wiring/safety check.
+
+The VL6180X correctly identified as model `0xB4` and initialized. The logged ranges were **invalid**, consistently `raw_mm=255`, errors 6, 7, or 11. Per ST VL6180X data sheet (DocID026171 Rev 7, Table 12), 6 is early convergence estimate failed, 7 is max convergence timeout, 11 is poor signal-to-noise/high ambient condition. These codes mean no trusted target distance, **not** a valid 255-mm reading. Before changing firmware thresholds or sensor wiring, check optical setup with an unobstructed VL6180X facing a stationary matte white card around 50 mm away, under moderate indirect light and with no bright lamp/sunlight on sensor. Keep the 5 cm distance measured from the sensor's optical window, not the board edge. Moving the **card only** avoids disturbing delicate cables. If no valid `err=0,valid=1` frames appear, inspect module alignment/cover, power and wiring at the lab; don't disable safeguards to force readings.
+
+The previous `IMU_STALE role=head` messages were likely a false diagnostic: the code subtracted the callback-updated `lastSample` from the timestamp captured *before* FIFO parsing; when the callback sample time was later, the unsigned difference underflowed. Commit `9001511` now samples the check timestamp after FIFO callbacks and emits actual `age_ms` if a true stale condition occurs. This source fix has not yet been compiled or run on physical hardware.
+
+**No physical pressure** was read in this test, by design. The dashboard should keep default/synthetic respiratory vitals visibly labeled.
+
 ## Rollback
 
 The original four-sensor source, `src/main_four_backbone.cpp`, and build environment, `kevin_four_backbone`, are untouched. Switching branches does not flash a board. Do not flash the four-sensor build into an electrically unverified full hookup. No edits to device firmware were made remotely by creating this branch.
