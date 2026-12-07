@@ -60,7 +60,24 @@ Send **one command at a time** and read output before advancing.
 
 Move one IMU gently at a time and check that its XYZ values change while the other's remain relatively stable. Rigid mounting/calibration is required before interpreting relative head/chest tilt. The ToF measures distance to a target, **not automatically chest-compression depth or force**.
 
-Do not let the desktop simulator and serial monitor both open COM3 simultaneously. The existing v3 monitor parses live head IMU and ToF but **does not yet use actual chest IMU as a second reference**; chest support requires a separate integration and test. In the meantime, inspect streams in Serial Monitor.
+## Simulator: newly added chest IMU telemetry (software only)
+
+The `simulation/live-monitor` files on THIS branch now accept `sensor=chest` separately from `sensor=head` and display both **raw XYZ vectors** in Engineering. Automatic COM3 setup recognizes the new two-bus firmware banner, runs `h → c → i → i → s → m → g`, and can continue to `g` if the chest BHI360 fails boot. The state displays pressure as **DEFAULT/synthetic** when this no-pressure firmware is identified.
+
+**This code has not been runtime-tested on the user's PC.** Before connecting live hardware, compile the firmware; also run the desktop offline regression tests:
+
+```powershell
+cd "$env:USERPROFILE\Documents\KEVIN-Four\simulation\live-monitor"
+py -3 -m pip install -r requirements-serial.txt
+py -3 -m unittest discover -s tests -v
+py -3 server.py
+```
+
+Open `http://127.0.0.1:8765/` (local computer). The simulator and PlatformIO monitor CANNOT use COM3 simultaneously; close the monitor with Ctrl+C first. In Live Sensors press **Connect + start sensors** (only after the electrical safety gates are met). In Engineering inspect **HEAD IMU · B2**, **CHEST IMU · A1**, and **ToF · B1** independent states and values. If the chest BHI360 boot fails, its card shows FAULT rather than made-up measurements, but the working head IMU and ToF can remain live. You may still use the instructor's synthetic vitals; that does not make the disconnected pressure sensor live.
+
+**Do not interpret the chest XYZ as a clinically valid neck angle.** The current physiology model still uses head-board tilt relative to a neutral pose; real head-versus-chest orientation requires an explicit aligned-mount calibration and separate validation. Neither the engine nor the GUI has been verified against the real two-IMU physical hookup.
+
+Do not let the desktop simulator and serial monitor both open COM3 simultaneously.
 
 ## Rollback
 
