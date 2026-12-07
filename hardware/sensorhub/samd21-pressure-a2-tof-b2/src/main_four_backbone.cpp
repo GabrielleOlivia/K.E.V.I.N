@@ -72,6 +72,7 @@ Imu chest(busA, 0x29, 0x15, "chest");
 Imu head(tofBus, 0x28, 0x14, "head");
 uint8_t goodScans = 0;
 bool idsVerified = false;
+bool imuBootAttempted = false; // no retry without reset
 
 bool readRegister(TwoWire &bus, uint8_t address, uint8_t reg, uint8_t *data, uint8_t length) {
   if (!data || !length) return false;
@@ -159,6 +160,30 @@ void imuError(const Imu &node, const char *stage, int code) {
   Serial.print(" code="); Serial.println(code);
 }
 
+void dumpImuBootRegisters(const Imu &node) {
+  // Read only: diagnose firmware-verification timeout, not sensor calibration.
+  uint8_t boot = 0, error = 0, debug = 0;
+  bool bootOK = readRegister(node.bus, node.bhiAddr,
+                             BHI360_REG_BOOT_STATUS, &boot, 1);
+  bool errorOK = readRegister(node.bus, node.bhiAddr,
+                              BHI360_REG_ERROR_VALUE, &error, 1);
+  bool debugOK = readRegister(node.bus, node.bhiAddr,
+                              BHI360_REG_DEBUG_STATE, &debug, 1);
+  Serial.print("# IMU_BOOT_DIAG role="); Serial.print(node.role);
+  Serial.print(" boot_status=");
+  if (bootOK) Serial.print(boot, HEX); else Serial.print("read_error");
+  Serial.print(" verify_done=");
+  if (bootOK) Serial.print((boot & BHI360_BST_HOST_FW_VERIFY_DONE) ? 1 : 0);
+  else Serial.print("unknown");
+  Serial.print(" verify_error=");
+  if (bootOK) Serial.print((boot & BHI360_BST_HOST_FW_VERIFY_ERROR) ? 1 : 0);
+  else Serial.print("unknown");
+  Serial.print(" error_value=");
+  if (errorOK) Serial.print(error, HEX); else Serial.print("read_error");
+  Serial.print(" debug_state=");
+  if (debugOK) Serial.println(debug, HEX); else Serial.println("read_error");
+}
+
 bool bootImu(Imu &node) {
   node.ready = false;
   int8_t rc = bhi360_init(BHI360_I2C_INTERFACE, busRead, busWrite,
@@ -198,7 +223,11 @@ bool bootImu(Imu &node) {
     }
   }
   rc = bhi360_boot_from_ram(&node.dev);
-  if (rc != BHI360_OK) { imuError(node, "boot", rc); return false; }
+  if (rc != BHI360_OK) {
+    imuError(node, "boot", rc);
+    dumpImuBootRegisters(node);
+    return false;
+  }
   delay(250);
   uint16_t kernel = 0;
   rc = bhi360_get_kernel_version(&kernel, &node.dev);
@@ -241,10 +270,15 @@ void startBothImus() {
   if (head.ready || chest.ready) {
     Serial.println("# IMU_ALREADY_STARTED"); return;
   }
+  if (imuBootAttempted) {
+    Serial.println("# IMU_BOOT_RETRY_BLOCKED: cold power cycle and inspect wiring");
+    return;
+  }
   if (!usePressure || !useTof || goodScans < 2 || !idsVerified || acquisitionStarted) {
     Serial.println("# IMU_START_BLOCKED need c, two clean i (3 buses), s, m before g");
     return;
   }
+  imuBootAttempted = true;
   if (!bootImu(head) || !bootImu(chest)) {
     Serial.println("# IMU_START_ABORTED reboot and inspect wiring");
     return;
@@ -508,7 +542,7 @@ void serviceTof(uint32_t now) {
 void help() {
   Serial.println("# KEVIN BACKBONE FOUR PHYSICAL SENSORS v0.1 EXPERIMENTAL");
   Serial.println("# CAUTION: require electrical verification of Backbone and broken A2");
-  Serial.println("# c=initialize all 3 buses, i=scan twice, s=IMU IDs, m=boot IMUs, g=acquire");
+  Serial.println("# c=initialize 3 buses, i=scan twice, s=IMU IDs, m=boot ONCE, d=diagnostics, g=acquire");
   Serial.println("# A1 chest 0x29+0x15; B1 ToF 0x29; B2 head 0x28+0x14; Backbone pressure 0x68");
 }
 
@@ -607,6 +641,12 @@ void loop() {
   else if (c && !usePressure && !useTof) Serial.println("# Select c first");
   else if (c == 's') { status(); checkIds(); }
   else if (c == 'm') startBothImus();
+  else if (c == 'd') {
+    if (usePressure && useTof) {
+      dumpImuBootRegisters(head);
+      dumpImuBootRegisters(chest);
+    } else Serial.println("# DIAG_BLOCKED initialize with c first");
+  }
   else if (c == 'i') {
     if (usePressure && useTof) {
       const bool okA = scanBus(busA, "A1");
