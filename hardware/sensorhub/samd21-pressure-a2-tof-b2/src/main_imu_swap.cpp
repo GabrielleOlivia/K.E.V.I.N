@@ -51,7 +51,6 @@ bool useTof = false;
 bool acquisitionStarted = false;
 bool streaming = false;
 uint8_t wireStatus(TwoWire &bus, uint8_t address);
-bool scanBus(TwoWire &bus, const char *name);
 
 struct Imu {
   TwoWire &bus;
@@ -278,7 +277,7 @@ void startBothImus() {
     return;
   }
   if (!useTof || goodScans < 2 || !idsVerified || acquisitionStarted) {
-    Serial.println("# IMU_START_BLOCKED need c, two clean two-bus i, s, then m");
+    Serial.println("# SWAP_IMU_START_BLOCKED need c, two clean swap i, s, then m");
     return;
   }
   imuBootAttempted = true;
@@ -293,9 +292,9 @@ void startBothImus() {
   Serial.print("# IMU_BOOT_RESULT role=chest ready=");
   Serial.println(chest.ready ? 1 : 0);
   if (!head.ready || !chest.ready) {
-    Serial.println("# IMU_PARTIAL_FAILURE no automatic retry; ToF may still run");
+    Serial.println("# IMU_PARTIAL_FAILURE no automatic retry; working IMU may still stream");
   } else {
-    Serial.println("# DUAL_IMU_READY head=B2 chest=A1 raw_accel_25hz");
+    Serial.println("# SWAP_DUAL_IMU_READY physical_head=A1 physical_chest=B2 raw_accel_25hz");
   }
 }
 void serviceImu(Imu &node, uint32_t now) {
