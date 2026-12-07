@@ -310,7 +310,7 @@ class State:
             hs['pitch_axis'] = self.head_axis
             hs['neutral_set'] = self.head_zero is not None
             return {'patient':info, 'source':self.source, 'read_enabled':self.reading,
-                'serial_connected':self.bridge.connected, 'auto_stage':self.auto_stage,
+                'serial_connected':self.bridge.connected, 'auto_stage':self.auto_stage, 'firmware_mode':self.firmware_mode,
                 'sensors':{'pressure':ps,'tof':ts,'imu':hs,'imu_chest':cs},
                 'sensor_enabled':self.enabled.copy(),
                 'breathing':breath, 'virtual_modes':self.virtual_modes.copy(),
