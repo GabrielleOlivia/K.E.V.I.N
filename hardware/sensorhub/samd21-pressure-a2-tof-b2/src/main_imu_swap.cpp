@@ -10,7 +10,6 @@
 #include <Arduino.h>
 #include <Wire.h>
 #include "wiring_private.h"
-#include "vl6180x.h"
 #include "bench_command.h"
 #include "bhi360.h"
 #include "bhi360_event_data.h"
@@ -22,15 +21,6 @@ constexpr uint8_t kBusASda = 11; // PA16 SERCOM1 on Feather M0
 constexpr uint8_t kBusAScl = 13; // PA17 SERCOM1
 constexpr uint8_t kTofSda = 28;      // PA12 SERCOM2
 constexpr uint8_t kTofScl = 39;      // PA13 SERCOM2
-constexpr uint8_t kPressureAddr = 0x68;
-constexpr uint8_t kPressureConfig = 0x88;
-constexpr uint32_t kPressurePeriodMs = 150;
-constexpr uint32_t kPressureWaitMs = 110;
-constexpr uint32_t kPressurePollMs = 10;
-constexpr uint32_t kPressureDeadlineMs = 200;
-constexpr uint32_t kTofPeriodMs = 100;
-constexpr uint32_t kTofTimeoutMs = 100;
-constexpr uint32_t kRetryMs = 2000;
 constexpr uint8_t kReadLimit = 32;   // Bosch virtual-sensor presence array
 constexpr uint8_t kWriteLimit = 28;  // conservative small packets
 constexpr uint8_t kBhiChipRegister = 0x2B;
@@ -40,14 +30,8 @@ constexpr uint8_t kBmmChipExpected = 0x33;
 
 TwoWire busA(&sercom1, kBusASda, kBusAScl);
 TwoWire tofBus(&sercom2, kTofSda, kTofScl);
-TwoWire &pressureBus = Wire; // Backbone, SERCOM3 (NOT A2)
-vl6180x::Device tof(tofBus);
-
-bool pressurePresent = false;
-bool pressurePending = false;
-bool tofReady = false;
-bool usePressure = false;
-bool useTof = false;
+// No pressure/ToF driver or transfer in this diagnostic build.
+bool busesInitialized = false;
 bool acquisitionStarted = false;
 bool streaming = false;
 uint8_t wireStatus(TwoWire &bus, uint8_t address);
@@ -276,7 +260,7 @@ void startBothImus() {
     Serial.println("# IMU_BOOT_RETRY_BLOCKED: cold power cycle and inspect wiring");
     return;
   }
-  if (!useTof || goodScans < 2 || !idsVerified || acquisitionStarted) {
+  if (!busesInitialized || goodScans < 2 || !idsVerified || acquisitionStarted) {
     Serial.println("# SWAP_IMU_START_BLOCKED need c, two clean swap i, s, then m");
     return;
   }
@@ -318,10 +302,6 @@ void serviceImu(Imu &node, uint32_t now) {
     Serial.print(" age_ms="); Serial.println(sampleAgeMs);
   }
 }
-
-uint32_t lastPressureReadMs = 0;
-uint32_t pressureStartedMs = 0, lastPressureStartMs = 0, lastPressureProbeMs = 0;
-uint32_t lastTofMs = 0, lastTofProbeMs = 0;
 
 bool pinIs(uint8_t index, uint32_t port, uint32_t pin) {
   return index < PINS_COUNT &&
@@ -375,146 +355,10 @@ bool scanBus(TwoWire &bus, const char *name, Imu &node) {
   Serial.print(" pass="); Serial.println(ok ? 1 : 0);
   return ok;
 }
-void printAck(int code) {
-  if (code < 0) Serial.print("off");
-  else Serial.print(code == 0 ? 1 : 0);
-}
-
 void status() {
   Serial.print("# SWAP_STATUS two_buses_initialized=");
-  Serial.print(useTof ? 1 : 0);
+  Serial.print(busesInitialized ? 1 : 0);
   Serial.println(" pressure=DISCONNECTED tof=DISCONNECTED");
-}
-void pressureFault(const char *reason, uint8_t code) {
-  pressurePending = false;
-  pressurePresent = false;
-  lastPressureProbeMs = millis();
-  Serial.print("# PRESSURE_FAULT reason=");
-  Serial.print(reason);
-  Serial.print(" wire_status=");
-  Serial.println(code);
-}
-
-// Emits 1 raw ADC row after MCP3426 conversion has completed.
-// Invalid, stale and partial reads are never silently interpreted as zero.
-void servicePressure(uint32_t now) {
-  if (!pressurePresent) {
-    if (now - lastPressureProbeMs >= kRetryMs) {
-      lastPressureProbeMs = now;
-      pressurePresent = wireStatus(pressureBus, kPressureAddr) == 0;
-      if (pressurePresent) Serial.println("# PRESSURE_RECONNECTED Backbone 0x68");
-      else Serial.println("# PRESSURE_ABSENT Backbone 0x68");
-    }
-    return;
-  }
-  if (pressurePending) {
-    if (now - pressureStartedMs < kPressureWaitMs ||
-        now - lastPressureReadMs < kPressurePollMs) return;
-    lastPressureReadMs = now;
-    const uint8_t count = pressureBus.requestFrom(kPressureAddr, static_cast<uint8_t>(3));
-    if (count != 3) {
-      while (pressureBus.available()) pressureBus.read();
-      pressurePending = false;
-      Serial.print("# PRESSURE_SAMPLE_INVALID reason=short_read rx_count=");
-      Serial.println(count);
-      // A failed read can be transient; reconfirm address before retry.
-      const uint8_t code = wireStatus(pressureBus, kPressureAddr);
-      if (code != 0) pressureFault("address_phase", code);
-      return;
-    }
-    const uint8_t hi = pressureBus.read();
-    const uint8_t lo = pressureBus.read();
-    const uint8_t config = pressureBus.read();
-    if ((config & 0x7F) != (kPressureConfig & 0x7F)) {
-      pressurePending = false;
-      Serial.print("# PRESSURE_SAMPLE_INVALID reason=config_mismatch config=0x");
-      Serial.println(config, HEX);
-      return;
-    }
-    if ((config & 0x80) != 0) {
-      if (now - pressureStartedMs >= kPressureDeadlineMs) {
-        pressurePending = false;
-        Serial.println("# PRESSURE_SAMPLE_INVALID reason=adc_busy_timeout");
-      }
-      return;
-    }
-    pressurePending = false;
-    const int16_t raw = static_cast<int16_t>((static_cast<uint16_t>(hi) << 8) | lo);
-    Serial.print("# pressure,t_ms=");
-    Serial.print(millis());
-    Serial.print(",raw_adc=");
-    Serial.print(raw);
-    Serial.println(",valid=1,pressure_calibrated=0");
-    return;
-  }
-
-  if (now - lastPressureStartMs < kPressurePeriodMs) return;
-  lastPressureStartMs = now;
-  pressureBus.beginTransmission(kPressureAddr);
-  pressureBus.write(kPressureConfig);
-  const uint8_t code = pressureBus.endTransmission(true);
-  if (code != 0) {
-    pressureFault("config_write", code);
-    return;
-  }
-  pressureStartedMs = millis();
-  lastPressureReadMs = pressureStartedMs;
-  pressurePending = true;
-}
-
-void identifyTof() {
-  lastTofProbeMs = millis();
-  tofReady = false;
-  if (!tof.present()) {
-    Serial.println("# TOF_ABSENT B1 0x29");
-    return;
-  }
-  uint8_t modelId = 0;
-  if (!tof.read8(vl6180x::IDENTIFICATION__MODEL_ID, modelId)) {
-    Serial.println("# TOF_ID_READ_FAILED B1");
-    return;
-  }
-  Serial.print("# TOF_MODEL_ID value=0x");
-  if (modelId < 16) Serial.print('0');
-  Serial.print(modelId, HEX);
-  Serial.print(" expected=0xB4 identified=");
-  Serial.println(modelId == vl6180x::EXPECTED_MODEL_ID ? 1 : 0);
-
-  if (modelId != vl6180x::EXPECTED_MODEL_ID) {
-    Serial.println("# STOP TOF_WRONG_DEVICE power off and identify the B1 module");
-    while (true) delay(1000);
-  }
-  if (!tof.init()) {
-    Serial.println("# TOF_INIT_FAILED B1");
-    return;
-  }
-  tofReady = true;
-  lastTofMs = millis();
-  Serial.println("# TOF_READY B1 live ranging");
-}
-
-void serviceTof(uint32_t now) {
-  if (!tofReady) {
-    if (now - lastTofProbeMs >= kRetryMs) identifyTof();
-    return;
-  }
-  if (now - lastTofMs < kTofPeriodMs) return;
-  lastTofMs = now;
-  vl6180x::Range range;
-  if (!tof.measure(range, kTofTimeoutMs)) {
-    Serial.println("# TOF_READ_FAILED B1, retry in 2s");
-    tofReady = false;
-    lastTofProbeMs = millis();
-    return;
-  }
-  Serial.print("# tof,t_ms=");
-  Serial.print(millis());
-  Serial.print(",raw_mm=");
-  Serial.print(range.mm);
-  Serial.print(",err=");
-  Serial.print(range.errorCode);
-  Serial.print(",valid=");
-  Serial.println(range.errorCode == 0 && range.mm != 0xFF ? 1 : 0);
 }
 void help() {
   Serial.println("# KEVIN IMU A-B SWAP DIAGNOSTIC v0.1; NOT FOR ORIGINAL LAYOUT");
@@ -553,7 +397,7 @@ bool startBus(TwoWire &bus, uint8_t sda, uint8_t scl) {
 }
 
 void selectStage(char c) {
-  if (useTof) {
+  if (busesInitialized) {
     Serial.println("# Stage already selected. Power off before changing the wiring.");
     return;
   }
@@ -571,14 +415,13 @@ void selectStage(char c) {
     while (true) delay(1000);
   }
   // Deliberately never begin Wire/SERCOM3: Backbone pressure is disconnected.
-  usePressure = false;
-  useTof = true;
+  busesInitialized = true;
   delay(200);
   status(); // address-only; no ADC/IMU/ToF configuration
 }
 void startAcquisition() {
   if (acquisitionStarted) return;
-  if (!useTof || goodScans < 2 || !idsVerified) {
+  if (!busesInitialized || goodScans < 2 || !idsVerified) {
     Serial.println("# ACQUIRE_BLOCKED need c, two clean two-bus scans and s");
     return;
   }
@@ -613,17 +456,17 @@ void loop() {
   const char c = readBenchCommand();
   if (c == 'c') selectStage(c);
   else if (c == 'h' || c == '?') help();
-  else if (c && !usePressure && !useTof) Serial.println("# Select c first");
+  else if (c && !busesInitialized) Serial.println("# Select c first");
   else if (c == 's') { status(); checkIds(); }
   else if (c == 'm') startBothImus();
   else if (c == 'd') {
-    if (useTof) {
+    if (busesInitialized) {
       dumpImuBootRegisters(head);
       dumpImuBootRegisters(chest);
     } else Serial.println("# DIAG_BLOCKED initialize with c first");
   }
   else if (c == 'i') {
-    if (useTof) {
+    if (busesInitialized) {
       const bool okA = scanBus(busA, "A1", head);
       const bool okB = scanBus(tofBus, "B2", chest);
       goodScans = okA && okB ? (goodScans < 3 ? goodScans + 1 : 3) : 0;
@@ -633,7 +476,6 @@ void loop() {
   } else if (c == 'g') startAcquisition();
   else if (c == 'p' && acquisitionStarted) {
     streaming = !streaming;
-    pressurePending = false;  // discard any conversion from before the pause
     Serial.println(streaming ? "# STREAM_RUNNING" : "# STREAM_PAUSED");
   }
   // Deliberately do not poll disconnected pressure/ToF modules.
