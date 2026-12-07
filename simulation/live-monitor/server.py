@@ -21,7 +21,7 @@ from pressure_breaths import PressureBreaths
 
 ROOT = Path(__file__).resolve().parent
 RECORDED = json.loads((ROOT / 'assets' / 'recorded_bench.json').read_text(encoding='utf-8'))
-SENSORS = ('pressure', 'tof', 'imu')
+SENSORS = ('pressure', 'tof', 'imu', 'imu_chest')
 STATIC = {'/': ('index.html', 'text/html'), '/app.js': ('app.js', 'application/javascript'),
           '/styles.css': ('styles.css', 'text/css'),
           '/monitor_audio.js': ('monitor_audio.js', 'application/javascript')}
@@ -67,6 +67,7 @@ class State:
         self.cpr_phys_link = False
         self.auto_stage = 'IDLE'
         self.auto_connect = False
+        self.firmware_mode = 'unknown'
         self.shock_outcome = 'no_conversion'
         self.log('LIVE COM3 mode selected. Connect + start sensors after verifying physical wiring. Recorded mode is optional.')
 
@@ -99,40 +100,73 @@ class State:
                 self.ingest(kind, value)
 
     def _auto_step(self, line):
-        """Firmware's explicit responses gate the next benign init command.
-
-        Fail closed on bad scans/IDs; never send g before BHI360 is ready.
-        This does not control any actuator or shock hardware.
+        """Gated, automatic serial setup for legacy three-module and new
+        no-pressure dual-IMU/ToF firmware. Does not bypass firmware safeguards.
         """
         if not self.auto_connect:
             return
         if line.startswith('CONNECTED ') and self.auto_stage == 'CONNECTING':
+            # Ask firmware for a banner; unlike immediate c this works if
+            # opening COM3 reset the SAMD21 before setup() finishes.
+            self.auto_stage = 'GET FIRMWARE'
+            self.bridge.send('h')
+        elif line.startswith('KEVIN ') and self.auto_stage == 'GET FIRMWARE':
+            if 'DUAL IMU + ToF NO-PRESSURE' in line:
+                self.firmware_mode = 'dual_imu_tof'
+                self.enabled['pressure'] = False
+                self.log('NO-PRESSURE firmware: pressure absent; virtual respiration stays synthetic.')
+            elif 'THREE-MODULE BENCH' in line:
+                self.firmware_mode = 'three_module'
+            else:
+                self.auto_stage = 'BLOCKED: UNSUPPORTED FIRMWARE'
+                self.auto_connect = False
+                self.log('Unsupported firmware banner. Inspect manually; no sensor start commands sent.')
+                return
             self.auto_stage = 'INIT BUSES'
             self.bridge.send('c')
         elif line.startswith('STATUS ') and self.auto_stage == 'INIT BUSES':
             self.auto_stage = 'SCAN 1/2'
             self.bridge.send('i')
-        elif line.startswith('THREE_SCAN_OK consecutive=0') and self.auto_stage.startswith('SCAN'):
-            self.auto_stage = 'BLOCKED: I2C SCAN FAILED'
-            self.auto_connect = False
-            self.log('AUTO INIT STOPPED: verify wiring, power and SensorHub ports before retrying.')
-        elif line.startswith('THREE_SCAN_OK consecutive=1') and self.auto_stage == 'SCAN 1/2':
-            self.auto_stage = 'SCAN 2/2'
-            self.bridge.send('i')
-        elif (line.startswith('THREE_SCAN_OK consecutive=2')
-              and self.auto_stage == 'SCAN 2/2'):
-            self.auto_stage = 'CHECK IMU IDS'
-            self.bridge.send('s')
-        elif line.startswith('HEAD_IMU_IDS_FAILED') and self.auto_stage == 'CHECK IMU IDS':
+        elif self.auto_stage.startswith('SCAN') and line.startswith(
+                'TWO_BUS_SCAN_OK' if self.firmware_mode == 'dual_imu_tof' else 'THREE_SCAN_OK'):
+            try:
+                consecutive = int(line.rsplit('=', 1)[1])
+            except (ValueError, IndexError):
+                return
+            if consecutive == 0:
+                self.auto_stage = 'BLOCKED: I2C SCAN FAILED'
+                self.auto_connect = False
+                self.log('AUTO INIT STOPPED: verify wiring, power and SensorHub ports.')
+            elif consecutive == 1 and self.auto_stage == 'SCAN 1/2':
+                self.auto_stage = 'SCAN 2/2'
+                self.bridge.send('i')
+            elif consecutive >= 2 and self.auto_stage == 'SCAN 2/2':
+                self.auto_stage = 'CHECK IMU IDS'
+                self.bridge.send('s')
+        elif (line.startswith(('HEAD_IMU_IDS_FAILED', 'FOUR_IMU_IDS_FAILED'))
+              and self.auto_stage == 'CHECK IMU IDS'):
             self.auto_stage = 'BLOCKED: IMU ID FAILED'
             self.auto_connect = False
-        elif line.startswith('HEAD_IMU_IDS_OK') and self.auto_stage == 'CHECK IMU IDS':
+        elif (line.startswith('HEAD_IMU_IDS_OK') and self.auto_stage == 'CHECK IMU IDS'
+              and self.firmware_mode == 'three_module'):
             self.auto_stage = 'BOOT HEAD IMU'
             self.bridge.send('m')
-        elif line.startswith('IMU_READY role=head') and self.auto_stage == 'BOOT HEAD IMU':
+        elif (line.startswith('FOUR_IMU_IDS_OK') and self.auto_stage == 'CHECK IMU IDS'
+              and self.firmware_mode == 'dual_imu_tof'):
+            self.auto_stage = 'BOOT BOTH IMUS'
+            self.bridge.send('m')
+        elif (line.startswith('IMU_READY role=head') and self.auto_stage == 'BOOT HEAD IMU'
+              and self.firmware_mode == 'three_module'):
             self.auto_stage = 'START ACQUISITION'
             self.bridge.send('g')
-        elif line.startswith(('PRESSURE_PRESENT ', 'TOF_READY ')) and self.auto_stage == 'START ACQUISITION':
+        elif (line.startswith('IMU_BOOT_RESULT role=chest ') and self.auto_stage == 'BOOT BOTH IMUS'
+              and self.firmware_mode == 'dual_imu_tof'):
+            # Both independent boot attempts have completed. Even an IMU boot
+            # failure must not block valid ToF ranging in no-pressure mode.
+            self.auto_stage = 'START ACQUISITION'
+            self.bridge.send('g')
+        elif (line.startswith(('PRESSURE_PRESENT ', 'TOF_READY ', 'ACQUIRE_START '))
+              and self.auto_stage == 'START ACQUISITION'):
             self.auto_stage = 'LIVE STREAMING'
             self.auto_connect = False
         elif line.startswith('COM DISCONNECTED') and self.auto_stage not in ('IDLE', 'LIVE STREAMING'):
@@ -145,7 +179,7 @@ class State:
         w = time.monotonic()
         self.last[kind]['value'] = val
         self.last[kind]['wall'] = w
-        if kind == 'imu':
+        if kind in ('imu', 'imu_chest'):
             self.last[kind]['history'].append(list(val))
         else:
             self.last[kind]['history'].append(val)
@@ -264,7 +298,8 @@ class State:
         with self.lock:
             self.update()
             info = self.engine.snapshot()
-            ps, ts, hs = (self.sensor(k) for k in SENSORS)
+            ps, ts, hs = (self.sensor(k) for k in ('pressure', 'tof', 'imu'))
+            cs = self.sensor('imu_chest')
             pd = None if ps['value'] is None or self.pressure_zero is None else ps['value'] - self.pressure_zero
             breath = self.breaths.snapshot(time.monotonic(),ps['value'] is not None)
             ps.update({'baseline': breath['reference_adc'], 'delta': breath['delta_adc'],
@@ -276,7 +311,7 @@ class State:
             hs['neutral_set'] = self.head_zero is not None
             return {'patient':info, 'source':self.source, 'read_enabled':self.reading,
                 'serial_connected':self.bridge.connected, 'auto_stage':self.auto_stage,
-                'sensors':{'pressure':ps,'tof':ts,'imu':hs},
+                'sensors':{'pressure':ps,'tof':ts,'imu':hs,'imu_chest':cs},
                 'sensor_enabled':self.enabled.copy(),
                 'breathing':breath, 'virtual_modes':self.virtual_modes.copy(),
                 'virtual_values':self.virtual_values.copy(),
@@ -347,6 +382,7 @@ class State:
                     self.pressure_zero=None
                     self.breaths.reset()
                     self.head_zero=None
+                    self.firmware_mode='unknown'
                     for node in self.last.values():
                         node['wall']=0
                         node['value']=None
@@ -496,6 +532,7 @@ class State:
                 self.source='serial'
                 self.reading=True
                 self.auto_connect=(name=='connect_serial_auto')
+                self.firmware_mode='unknown'
                 self.auto_stage='CONNECTING' if self.auto_connect else 'MANUAL INIT'
                 self.cpr_motion.reset()
                 if not self.bridge.connect(port):
