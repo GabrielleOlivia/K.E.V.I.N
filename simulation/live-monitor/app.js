@@ -74,8 +74,8 @@ function paint(s){
   setText('cprDepth',physical?(mc.last_peak_mm===null?'Peak movement: —':`Movement peak ${mc.last_peak_mm} mm · recoil ${mc.released?'YES':'NO'}`):'Instructor virtual CPR');
   setText('tofMotionStatus',physical?(mc.calibration_error||`${mc.status} · reference ${mc.reference_mm??'unset'} mm · current movement ${mc.displacement_mm??'—'} mm · counting requires downstroke + recoil. ${s.cpr_target==='hand'?'Hand movement is not manikin CPR.':'Unvalidated physical proxy, no force/depth certification.'}`):'Enable ToF physical motion, choose the correct direction, then calibrate with your hand/target STATIONARY.');
   $('cprRateValue').textContent=String($('cprRate').value);
-  for(const key of ['pressure','tof','imu']){
-    const item=inputs[key], el=$(key+'State');const status=item.state;
+  for(const key of ['pressure','tof','imu','imu_chest']){
+    const item=inputs[key], id=key==='imu_chest'?'imuChest':key, el=$(id+'State');const status=item.state;
     el.textContent=status==='RECORDED'?'RECORDED':status==='LIVE'?'LIVE':status==='DEMO'?'DEMO':status==='FAULT'?'SENSOR FAULT':'DEFAULT';
     el.className='sensor-state '+(status==='FAULT'?'fault':status==='DEFAULT'?'default':'');
     if(key==='pressure'){
@@ -84,9 +84,12 @@ function paint(s){
     }else if(key==='tof'){
       setText('tofVal',item.value===null?'—':num(item.value));
       setText('tofDetail',item.state==='FAULT'?'Invalid / stale · no assumed range':item.state==='DEFAULT'?'DEFAULT distance · not measured':'Valid optical distance · not airflow');
-    }else{
+    }else if(key==='imu'){
       setText('imuVal',item.value===null?'—':item.value.join(' / '));
-      setText('imuDetail',item.state==='FAULT'?'IMU unavailable; manual position used':item.state==='DEFAULT'?'DEFAULT head pose · not measured':`Raw acceleration · chest assumed stationary`);
+      setText('imuDetail',item.state==='FAULT'?'Head IMU unavailable':item.state==='DEFAULT'?'DEFAULT head pose · not measured':'Raw head XYZ · does not itself measure anatomical neck angle');
+    }else{
+      setText('imuChestVal',item.value===null?'—':item.value.join(' / '));
+      setText('imuChestDetail',item.state==='LIVE'?'LIVE chest XYZ · not yet used for relative angle':item.state==='DEFAULT'?'Chest input disabled':'Chest IMU not streaming; ToF/head can remain live');
     }
   }
   setText('sourceBadge',s.source==='replay'?'ACTUAL RECORDED BENCH DATA':s.source==='serial'?(s.serial_connected?'LIVE COM3 CONNECTED':'COM3 NOT CONNECTED'):'VIRTUAL DEMO');
@@ -112,7 +115,7 @@ function paint(s){
   setText('appStatus',s.source==='serial'?(s.serial_connected?'COM PORT CONNECTED':'COM NOT CONNECTED'):'LOCAL SIMULATOR ACTIVE');
   setText('initStage',s.auto_stage||'MANUAL');
   $('liveSetupBanner').classList.toggle('connected',s.source==='serial'&&s.serial_connected);
-  setText('liveBannerMessage',s.source==='serial'?(s.serial_connected?`Physical sensor mode: ${s.auto_stage}. A2 / B1 / B2 data appear below as LIVE when received.`:'Select Connect + start sensors after closing PlatformIO Serial Monitor.'): 'NOT LIVE: replay/demo is selected. Choose LIVE COM3 to measure physical sensor motion.');
+  setText('liveBannerMessage',s.source==='serial'?(s.serial_connected?`Physical setup: ${s.auto_stage}. A1 chest, B1 ToF, B2 head are reported individually; pressure is disabled for the two-bus build.`:'Select Connect + start sensors after closing PlatformIO Serial Monitor.'): 'NOT LIVE: replay/demo selected. Choose LIVE COM3 to measure physical motion.');
   $('bannerConnect').textContent=s.serial_connected&&s.source==='serial'?'● COM3 connected':'Connect + start sensors';
   $('bannerConnect').disabled=s.serial_connected&&s.source==='serial';
   $('connectBtn').disabled=s.serial_connected;
@@ -136,12 +139,14 @@ function paint(s){
   drawSpark('pressureChart',s.history.pressure,css.pressure);
   drawSpark('tofChart',s.history.tof,css.tof);
   drawSpark('imuChart',s.history.imu,css.imu);
+  drawSpark('imuChestChart',s.history.imu_chest||[],css.imu);
   lastSample=frameNow;
 }
 async function poll(){if(busy)return;busy=true;try{const r=await fetch('/api/state',{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);paint(await r.json())}catch(e){$('appStatus').textContent='LOCAL SERVER OFFLINE'}finally{busy=false}}
 function wire(){
   document.querySelectorAll('[data-source]').forEach(b=>b.addEventListener('click',()=>change({source:b.dataset.source})));
   ['Pressure','Tof','Imu'].forEach(k=>$( 's'+k).addEventListener('change',e=>change({['sensor_'+k.toLowerCase()]:e.target.checked})));
+  $('sImuChest').addEventListener('change',e=>change({sensor_imu_chest:e.target.checked}));
   $('readToggle').onclick=()=>change({reading:!state.read_enabled});
   $('simToggle').onclick=()=>change({run:!state.patient.running});
   $('scenario').onchange=e=>change({scenario:e.target.value});
@@ -268,6 +273,6 @@ function drawRespiration(s,now){
  ctx.font='9px Segoe UI';ctx.fillStyle='#f6cf84';ctx.fillText('REAL A2 ΔADC · full rise+return events counted',5,13);
 }
 function drawSpark(id, values, color){const {ctx,w,h}=fit($(id));ctx.clearRect(0,0,w,h);ctx.strokeStyle=color;ctx.lineWidth=1.5;if(!values||values.length<2)return;let a=values.map(v=>Array.isArray(v)?v[0]:v).filter(v=>Number.isFinite(v));if(a.length<2)return;let min=Math.min(...a),max=Math.max(...a);if(max-min<3){max+=2;min-=2}let px=0;ctx.beginPath();a.forEach((v,i)=>{const x=i/(a.length-1)*w,y=h-5-(v-min)/(max-min)*(h-10);if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);px=x});ctx.stroke()}
-function loop(){if(state){const now=performance.now(),p=state.patient;$('cprBeatLed').classList.toggle('on',now<cprFlashUntil);audio.update(state,now);drawSignal('ecgCanvas','ecg',css.ecg,now,p);drawSignal('plethCanvas','pleth',css.pleth,now,p);drawRespiration(state,now);if(state.links.tof_cpr)drawPhysicalCpr('cprCanvas',state.cpr_motion,css.cpr);else drawSignal('cprCanvas','cpr',css.cpr,now,p);drawSpark('pressureChart',state.history.pressure,css.pressure);drawSpark('tofChart',state.history.tof,css.tof);drawSpark('imuChart',state.history.imu,css.imu);if(now<shockFlashUntil){$('alertBar').style.boxShadow='0 0 28px #ff8eac99'}else $('alertBar').style.boxShadow='none';}requestAnimationFrame(loop)}
+function loop(){if(state){const now=performance.now(),p=state.patient;$('cprBeatLed').classList.toggle('on',now<cprFlashUntil);audio.update(state,now);drawSignal('ecgCanvas','ecg',css.ecg,now,p);drawSignal('plethCanvas','pleth',css.pleth,now,p);drawRespiration(state,now);if(state.links.tof_cpr)drawPhysicalCpr('cprCanvas',state.cpr_motion,css.cpr);else drawSignal('cprCanvas','cpr',css.cpr,now,p);drawSpark('pressureChart',state.history.pressure,css.pressure);drawSpark('tofChart',state.history.tof,css.tof);drawSpark('imuChart',state.history.imu,css.imu);drawSpark('imuChestChart',state.history.imu_chest||[],css.imu);if(now<shockFlashUntil){$('alertBar').style.boxShadow='0 0 28px #ff8eac99'}else $('alertBar').style.boxShadow='none';}requestAnimationFrame(loop)}
 wire();poll();setInterval(poll,260);requestAnimationFrame(loop);
 })();
