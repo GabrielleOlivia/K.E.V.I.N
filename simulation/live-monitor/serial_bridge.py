@@ -11,6 +11,8 @@ def parse_line(line):
         fields = dict(re.findall(r'([a-z_]+)=([^,\s]+)', s))
         kind = s.split(',', 1)[0]
         if fields.get('valid') != '1':
+            if kind == 'accel' and fields.get('sensor') == 'chest':
+                return ('invalid_imu_chest', fields)
             return ('invalid_' + kind, fields)
         try:
             if kind == 'pressure':
