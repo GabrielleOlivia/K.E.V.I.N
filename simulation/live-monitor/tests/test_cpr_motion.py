@@ -38,7 +38,9 @@ class CprMotionTests(unittest.TestCase):
   self.assertFalse(s.snapshot()['patient']['cpr'])
  def test_auto_initialization_refuses_failed_scans(self):
   s=State();sent=[];s.bridge.send=lambda v:sent.append(v) or True
-  s.auto_connect=True;s.auto_stage='CONNECTING';s._auto_step('CONNECTED COM3');self.assertEqual(sent,['c'])
+  s.auto_connect=True;s.auto_stage='CONNECTING';s._auto_step('CONNECTED COM3');self.assertEqual(sent,['h'])
+  # New startup recognizes the firmware before sending any bus commands.
+  s._auto_step('KEVIN THREE-MODULE BENCH v0.1 EXPERIMENTAL');self.assertEqual(sent[-1],'c')
   s._auto_step('STATUS pressure_A2_ack=1');self.assertEqual(sent[-1],'i')
   s._auto_step('THREE_SCAN_OK consecutive=0')
   self.assertIn('BLOCKED',s.auto_stage);self.assertFalse(s.auto_connect)
@@ -46,10 +48,12 @@ class CprMotionTests(unittest.TestCase):
  def test_auto_initialization_requires_two_scans_and_imu_ready(self):
   s=State();sent=[];s.bridge.send=lambda v:sent.append(v) or True
   s.auto_connect=True;s.auto_stage='CONNECTING'
-  for msg in ['CONNECTED COM3','STATUS pressure_A2_ack=1','THREE_SCAN_OK consecutive=1',
-              'THREE_SCAN_OK consecutive=2','HEAD_IMU_IDS_OK','IMU_READY role=head','PRESSURE_PRESENT A2 0x68']:
+  for msg in ['CONNECTED COM3','KEVIN THREE-MODULE BENCH v0.1 EXPERIMENTAL',
+              'STATUS pressure_A2_ack=1','THREE_SCAN_OK consecutive=1',
+              'THREE_SCAN_OK consecutive=2','HEAD_IMU_IDS_OK',
+              'IMU_READY role=head','PRESSURE_PRESENT A2 0x68']:
    s._auto_step(msg)
-  self.assertEqual(sent,['c','i','i','s','m','g']);self.assertEqual(s.auto_stage,'LIVE STREAMING')
+  self.assertEqual(sent,['h','c','i','i','s','m','g']);self.assertEqual(s.auto_stage,'LIVE STREAMING')
 class StreamInvalidationTests(unittest.TestCase):
  def test_valid_tof_then_invalid_clears_live_sample(self):
   st=State();st.bridge.connected=True
