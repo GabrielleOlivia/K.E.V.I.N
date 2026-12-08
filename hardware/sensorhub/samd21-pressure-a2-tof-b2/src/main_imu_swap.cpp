@@ -267,8 +267,15 @@ void startBothImus() {
   imuBootAttempted = true;
   // Independent, single boot attempts. Do not short-circuit if the head fails:
   // a fault in either IMU should not conceal diagnostic status of the other.
+#ifdef KEVIN_CHEST_FIRST_BOOT
+  Serial.println("# IMU_BOOT_ORDER chest_first_then_head diagnostic");
+  const bool chestBootOK = bootImu(chest);
+  const bool headBootOK = bootImu(head);
+#else
+  Serial.println("# IMU_BOOT_ORDER head_first_then_chest baseline");
   const bool headBootOK = bootImu(head);
   const bool chestBootOK = bootImu(chest);
+#endif
   if (headBootOK) (void)enableImu(head);
   if (chestBootOK) (void)enableImu(chest);
   Serial.print("# IMU_BOOT_RESULT role=head ready=");
@@ -361,7 +368,12 @@ void status() {
   Serial.println(" pressure=DISCONNECTED tof=DISCONNECTED");
 }
 void help() {
+#ifdef KEVIN_CHEST_FIRST_BOOT
+  Serial.println("# KEVIN IMU A-B SWAP CHEST-FIRST DIAGNOSTIC v0.2; NOT FOR ORIGINAL LAYOUT");
+  Serial.println("# EXPERIMENT: reverse boot order only; physical HEAD A1, CHEST B2");
+#else
   Serial.println("# KEVIN IMU A-B SWAP DIAGNOSTIC v0.1; NOT FOR ORIGINAL LAYOUT");
+#endif
   Serial.println("# PHYSICAL HEAD BOARD -> A1, PHYSICAL CHEST BOARD -> B2");
   Serial.println("# B1 ToF DISCONNECTED; Backbone pressure DISCONNECTED; A2 damaged make safe");
   Serial.println("# c=initialize two buses; i twice=discover two addresses per bus");
