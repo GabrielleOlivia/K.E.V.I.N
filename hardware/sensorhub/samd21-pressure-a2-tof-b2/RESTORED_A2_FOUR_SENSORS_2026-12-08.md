@@ -1,0 +1,81 @@
+# Restored A2: new chest IMU + pressure + ToF + working head IMU (8 Dec 2026)
+
+**Status:** Source implementation and offline test cases prepared; not yet compiled on user's Windows PC or flashed and **not tested on physical A2 or new IMU**. This is a training simulator, NOT a clinical measurement or patient-connected system.
+
+## Relevant new photos and electrical concerns
+
+The top-side photo shows the SensorHub v1.2.2 (Apr 2023) **physical Sensor A2** populated with a new straight four-pin header. The silkscreen near that header reads, from left to right when the board is viewed USB socket to the right: **SDA / SCL / 3.3V / GND**. A separate RobotPatient BMM/BHI 9DoF board (v1.1.08 Feb 2025) shows a matching SDA / SCL / 3V / GND label at its four-pin connector. The actual *orientation of a cable plug, mating order, solder joints on the reverse side,* and actual pressure board wiring are NOT established by the photographs. This is not a power-on clearance.
+
+**No sensor should be connected/powered just because the connector visually fits.** With USB, batteries and other supplies disconnected:
+
+- Inspect both sides of the SensorHub A2 solder joints with magnification, including the former broken connector footprint, pads/traces, mechanical anchor and bent pins. Check for bridges/lifted pads/flux residue.
+- Meter the repair and cable **end-to-end**: A2 SDA to A1 SDA/known PA16; A2 SCL to A1 SCL/known PA17; A2 GND to known GND; A2 3.3V to known 3.3V test point. Verify **no crossed nets**, no direct short 3.3V→GND and no unintentional SDA↔SCL or signal↔supply short. Expect pull-up resistors/capacitances in circuit; interpreting resistance requires care.
+- Identify the actual pressure board input pin order, 3.3V compatibility and cable cavity alignment independent of SensorHub silkscreen. Do not mix in Backbone's possibly VSYS/5V pins. If the analog transducer is MPXV5010GP, its supply requirements must be checked separately; raw ADC output does not itself prove a correctly powered pressure transducer.
+- Check **actual** 3.3V and ground using lab-approved equipment/technique, including at the pressure and new IMU connectors after passive checks. Avoid probing tightly spaced live IC pads or turning on an unverified harness.
+- Restore original known-good roles by physical board label, **not by whatever gets printed as head/chest in outdated firmware**. Leave Backbone **physically unplugged**.
+
+## Intended connections and I2C addresses
+
+| Physical port | Module | Bus | Expected 7-bit I2C addresses |
+|---|---|---|---|
+| A1 | NEW chest BHI360+BMM350 board | A: SERCOM1 PA16 SDA, PA17 SCL | BHI360 `0x29`, BMM350 `0x15` |
+| A2 | Pressure MCP3426 ADC module | same Bus A | `0x68` |
+| B1 | VL6180X ToF | B: SERCOM2 PA12 SDA, PA13 SCL | `0x29` |
+| B2 | Previous known-good head BHI360+BMM350 | same Bus B | BHI360 `0x28`, BMM350 `0x14` |
+| Backbone | **DISCONNECTED** | untouched | none |
+
+The addresses are **expected based on prior working hardware**, not measured for the new IMU. The new IMU address depends on hardware straps and may differ. Do not boot firmware or change module straps if the live scan does not match these exact addresses. If the new IMU is `0x28`/`0x14` on A1, the *firmware* must be adapted for that independently isolated bus (not physically soldered at random). No device collision occurs between `0x29` on Bus A and `0x29` on Bus B; collision occurs only if two devices on the SAME bus have the same address.
+
+## Worktree setup: software build only
+
+```powershell
+cd "$env:USERPROFILE\Documents\KEVIN-Four"
+git status --short
+git fetch origin feature/restored-a2-four-sensors-2026-12-08
+git switch -c four-a2-restored-20261208 FETCH_HEAD
+cd hardware\sensorhub\samd21-pressure-a2-tof-b2
+py -3 scripts/vendor_bhi360_four.py
+$pio = "$env:USERPROFILE\.platformio\penv\Scripts\platformio.exe"
+& $pio run -e kevin_four_a2_restored
+```
+
+Preserve any modified files shown by `git status --short` before switching. Build does NOT upload.
+
+## Bring-up after hardware checks
+
+**Prefer isolated hardware checks before connecting all four.** Verify that the repaired A2 and pressure cable can reach address `0x68` with the known safe A2-only diagnostic, using only pressure connected, before combining it with the other modules. The existing `adafruit_feather_m0_express` and `a2_reachability` firmware are older diagnostic options. Do not send register writes to an unidentified pressure module, and don't reconnect wires while powered.
+
+Then, with power removed, assemble the verified four-module topology above. Only after checks pass, flash the new image:
+
+```powershell
+& $pio run -e kevin_four_a2_restored -t upload --upload-port COM3
+& $pio device monitor -p COM3 -b 115200 -f send_on_enter -f log2file
+```
+
+Inside **PlatformIO Serial Monitor**, NOT PowerShell:
+
+1. `h`: verify banner `KEVIN RESTORED A2 FOUR PHYSICAL SENSORS`.
+2. `c`: init Bus A and Bus B only.
+3. `i` then `i`: two **clean** 3-address scans each; Bus A must see `0x15,0x29,0x68`; Bus B must see `0x14,0x28,0x29`. Confirm `TWO_BUS_SCAN_OK consecutive=2`.
+4. `s`: both IMUs must report BHI `0x7A`, BMM `0x33`, `valid=1`; `FOUR_IMU_IDS_OK`.
+5. `m` **ONCE per cold power cycle**, after valid scans/identities: independently boots physical head B2 and new physical chest A1. Check both `IMU_BOOT_RESULT` values and `IMU_READY`.
+6. `d` optionally reads both boot diagnostics.
+7. `g`: initializes VL6180X after verifying model ID `0xB4`; starts pressure ADC and ToF even if an IMU fails, so faults remain distinguishable. Use a stationary matte optical target; if pressure is present, capture at-rest ADC counts first and test only within the module's validated pressure range.
+
+Do not continue if a scan has unexpected addresses, I2C bus errors, chip ID failures, abnormal voltage, overheating, or solder instability. A successful ACK alone is not evidence the repaired connection will handle a sustained test.
+
+Expected independent live lines:
+```
+# pressure,t_ms=...,raw_adc=...,valid=1,pressure_calibrated=0
+# tof,t_ms=...,raw_mm=...,err=0,valid=1
+# accel,t_ms=...,sensor=head,x_raw=...,y_raw=...,z_raw=...,valid=1
+# accel,t_ms=...,sensor=chest,x_raw=...,y_raw=...,z_raw=...,valid=1
+```
+
+Only `valid=1` is live physical telemetry; no synthetic fallbacks should be presented as physical.
+
+## Live monitor application
+
+The feature branch updates `simulation/live-monitor/server.py` automatic setup to recognize this exact banner and perform guarded `h,c,i,i,s,m,g`. `app.js` labels the restored A2 topology. To use it after manually completing hardware validation, **close PlatformIO Serial Monitor first** (only one app can own COM3). Run `py -3 -m unittest discover -s tests -v` and `py -3 server.py` from `simulation/live-monitor`, open http://127.0.0.1:8765/, choose LIVE COM3 and Connect + start sensors.
+
+**Unverified:** no new physical results, no new IMU address, no proven pressure reconnection at A2, and no new firmware compile result in the current repository tools. Please preserve and share new logs rather than inventing any outcomes.
