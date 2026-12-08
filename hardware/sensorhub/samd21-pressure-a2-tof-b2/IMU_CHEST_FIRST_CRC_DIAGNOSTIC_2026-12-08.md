@@ -45,3 +45,17 @@ Possible outcomes:
 - Both fail: inconclusive. Stop attempts, check rails, wiring, SDK version, firmware integrity, PCB documentation.
 
 Avoid invasive strap modifications unless board schematic and a technician verify safe change. Existing firmware is not a clinical device.
+
+## Actual chest-first run — 8 Dec 2026 14:27
+
+User-provided physical log from `KEVIN IMU A-B SWAP CHEST-FIRST DIAGNOSTIC v0.2`, with ONLY physical HEAD PCB A1 (BHI 0x28 / BMM 0x14), NEW CHEST PCB B2 (BHI 0x29 / BMM 0x15), no pressure or ToF:
+
+- Two `SWAP_SCAN_OK` passes; `consecutive=2`, both BHI chip IDs `0x7A`, both BMM chip IDs `0x33`, `FOUR_IMU_IDS_OK`.
+- `# IMU_BOOT_ORDER chest_first_then_head diagnostic` proves **chest was attempted FIRST**.
+- `# IMU_UPLOAD_START role=chest bytes=82648` then `# IMU_UPLOAD role=chest offset=0` (printed after first successful 24-byte transfer); next early write to `register=0x0` failed with `# IMU_FAULT role=chest stage=firmware_upload code=-3`.
+- Head then uploaded firmware, booted kernel `2380`, `IMU_READY role=head`, `ready=1` and streamed valid XYZ.
+- `# IMU_BOOT_DIAG role=chest boot_status=18 verify_done=0 verify_error=0 error_value=44 debug_state=B` (hex codes `0x18`, `0x44`, `0x0B`). Bosch's error register describes `0x44` as `Unhandled Interrupt Error / Exception / Postmortem Available`. Since this value is sampled after the aborted upload, **cannot establish whether it caused or resulted from the I2C write failure**.
+
+**Conclusion:** chest failure does **not** depend on being second to boot. Head boots reliably on both A1/B2 positions, while new chest fails in both positions, with and without pressure attached. The earlier chest-on-B2, head-first completed all upload I2C calls but firmware verification failed with `0x11` (Bosch Bad Header CRC), whereas this chest-first test failed in the host I2C write callback early and later showed `0x44`. Do not falsely collapse these different errors into one root cause.
+
+**Code instrumentation pushed after this physical log:** in this branch's `src/main_imu_swap.cpp`, the chest-first environment retains the same upload order and behavior but now prints `wire_status` (numeric `TwoWire.endTransmission` result), address, register, and length on write failures, and prints `IMU_UPLOAD_STOP ... attempted_offset=... bytes_in_chunk=...`. This instrumentation has **not** been built or flashed physically. Do not retry firmware uploading until a lab inspection of power/polarity/cable/physical connection; follow a normal cold-power-cycle, gated scan/check ID/one-time-upload workflow for any carefully supervised subsequent test. Distinguish memory-CRC and power/transport/strap faults, not assume a bad chip.
