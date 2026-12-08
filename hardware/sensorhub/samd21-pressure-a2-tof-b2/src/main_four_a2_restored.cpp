@@ -344,9 +344,16 @@ bool scanBus(TwoWire &bus, const char *name) {
       Serial.print(" address=0x"); if (addr < 16) Serial.print('0');
       Serial.println(addr, HEX);
       if (isA) {
-        if (addr == chest.bhiAddr) bhi = true;
-        else if (addr == chest.bmmAddr) bmm = true;
-        else if (addr == kPressureAddr) pressure = true;
+        // Brand-new A1 IMU may strap BHI360/BMM350 to either address pair.
+        // Discover the actual addresses, and require that the second full
+        // scan agrees with the first scan before allowing any firmware boot.
+        if (addr == 0x28 || addr == 0x29) {
+          if (bhi || (goodScans > 0 && addr != chest.bhiAddr)) ++unexpected;
+          else { bhi = true; chest.bhiAddr = addr; }
+        } else if (addr == 0x14 || addr == 0x15) {
+          if (bmm || (goodScans > 0 && addr != chest.bmmAddr)) ++unexpected;
+          else { bmm = true; chest.bmmAddr = addr; }
+        } else if (addr == kPressureAddr) pressure = true;
         else ++unexpected;
       } else {
         if (addr == head.bhiAddr) bhi = true;
@@ -526,7 +533,7 @@ void help() {
   Serial.println("# KEVIN RESTORED A2 FOUR PHYSICAL SENSORS v0.1 EXPERIMENTAL");
   Serial.println("# CAUTION: restored A2 solder/voltage must be checked; Backbone DISCONNECTED");
   Serial.println("# c=initialize 2 buses, i=scan twice, s=both IMU IDs, m=boot ONCE, d=diagnostics, g=acquire");
-  Serial.println("# A1 chest 0x29+0x15; A2 pressure 0x68; B1 ToF 0x29; B2 head 0x28+0x14");
+  Serial.println("# A1 chest BHI 0x28/0x29 + BMM 0x14/0x15(auto); A2 pressure 0x68; B1 ToF 0x29; B2 head 0x28+0x14");
 }
 bool linesReleased(uint8_t sda, uint8_t scl, const char *name) {
   pinMode(sda, INPUT);
