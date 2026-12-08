@@ -56,6 +56,24 @@ Project lines below refer to chest-first commit `d37e0e3`, except the indicated 
 
 Bosch specifies that the BHI360 host I²C interface operates without clock stretching. A prolonged low SCL on a scope during upload would warrant checking which device holds the line, the rise time and the controller state. HSDO selects the I²C address. The separate HCSB pin selects SPI if pulled low, which persists until reset. Successful I²C diagnostic reads after a fault weigh against a persistent switch to SPI in that run. HCSB, SCL and the local rails were not captured during the December uploads. [Bosch datasheet, host interface, p. 28](https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bhi360-ds000.pdf)
 
+## Physical head-versus-chest control — 8 December 2026
+
+**Actual bench results supplied by the user.** The one-board `kevin_imu_upload_audit` firmware was flashed on the SAMD21, with stage `a` (`mode=A1_only clock_hz=100000`) and a physical board on A1. Pressure, ToF and Backbone were not scanned or configured.
+
+**HEAD reference board on A1 (I2C 0x28 BHI / 0x14 BMM):** two valid scans `IMU_SCAN_OK consecutive=2`, both chip IDs valid, pre-reset `chip=0x7A product=0x89 revision=0x2 rom=0x142E boot_before_reset=0x18 error_before_reset=0x0`. Transfer completed all 82,648 firmware bytes; `IMU_CHANNEL_CRC raw=0xFFFFFFFF` (not to be treated as validated transport integrity), `IMU_VERIFIED role=isolated`, kernel 2380, `IMU_READY`, `IMU_BOOT_RESULT role=isolated ready=1`. Repeated actual valid XYZ frames changed substantially when board moved.
+
+**CHEST replacement board on A1 (I2C 0x29 BHI / 0x15 BMM):** user initially connected this board to B2 while selecting stage `a` and saw zero devices on A1, correctly blocked. The user corrected physical location to A1 and ran a fresh log with two successful 2-address scans, chip IDs valid and the same ROM/product/revision/clear error values as the working head. After a successful first 96 firmware bytes, the next upload operation at offset 96 failed:
+```text
+# IMU_IO_FAIL role=isolated bus=A addr=0x29 reg=0x0 phase=write_transfer reason=data_nack_flag expected=24 local_count=24 wire_status=3 sercom_status=0x24 intflag=0x0
+# IMU_UPLOAD_STOP role=isolated prior_complete_image_bytes=96 attempted_offset=96 chunk_bytes=24
+# IMU_FAULT role=isolated stage=firmware_upload code=-3
+# IMU_BOOT_DIAG role=isolated phase=firmware_upload boot_status=0x18 error_value=0x44 error_aux=0x0 debug_value=0x0 debug_state=0xB
+# IMU_BOOT_RESULT role=isolated ready=0
+```
+`local_count=24` means the local buffer accepted 24 data bytes, but hardware reported a data-phase NACK; the packet's actual device-accepted prefix is unknown. A post-failure `0x44` indicates an internal exception report, not proven causal timing. It is not a failure of the newly corrected verify-before-boot gate: the chest never finished the transfer.
+
+The user backed up the local chest capture with `Copy-Item .\logs\device-monitor-261208-162725.log .\logs\CHEST-device-monitor-261208-162725.log` in worktree `C:\Users\olivi\Documents\KEVIN-IMU-Audit-20261208-162228`; the earlier `HEAD-` capture was also saved there. The experiment is **not** evidence that the earlier B2-only attempted stage was wired correctly. User reports continuity passed for tested chest connections and static DMM power measured 3.3V; dynamic voltage/signal traces were not acquired. Do not retry firmware uploads until independent power, reset/strap, PCB, and I2C signal integrity investigation. Use these two preserved bench captures for lab measurement planning.
+
 ## Windows bench procedure
 
 ### 1. Fetch and compile
