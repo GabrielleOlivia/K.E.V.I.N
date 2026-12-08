@@ -18,13 +18,13 @@ The top-side photo shows the SensorHub v1.2.2 (Apr 2023) **physical Sensor A2** 
 
 | Physical port | Module | Bus | Expected 7-bit I2C addresses |
 |---|---|---|---|
-| A1 | NEW chest BHI360+BMM350 board | A: SERCOM1 PA16 SDA, PA17 SCL | BHI360 `0x29`, BMM350 `0x15` |
+| A1 | NEW chest BHI360+BMM350 board | A: SERCOM1 PA16 SDA, PA17 SCL | BHI360 `0x28` or `0x29`, BMM350 `0x14` or `0x15`; auto-discovered and verified twice |
 | A2 | Pressure MCP3426 ADC module | same Bus A | `0x68` |
 | B1 | VL6180X ToF | B: SERCOM2 PA12 SDA, PA13 SCL | `0x29` |
 | B2 | Previous known-good head BHI360+BMM350 | same Bus B | BHI360 `0x28`, BMM350 `0x14` |
 | Backbone | **DISCONNECTED** | untouched | none |
 
-The addresses are **expected based on prior working hardware**, not measured for the new IMU. The new IMU address depends on hardware straps and may differ. Do not boot firmware or change module straps if the live scan does not match these exact addresses. If the new IMU is `0x28`/`0x14` on A1, the *firmware* must be adapted for that independently isolated bus (not physically soldered at random). No device collision occurs between `0x29` on Bus A and `0x29` on Bus B; collision occurs only if two devices on the SAME bus have the same address.
+The B2 head and B1 ToF addresses are **expected based on prior working hardware**, not measured for this restored setup. The new chest IMU may strap BHI360 to `0x28` or `0x29` and BMM350 to `0x14` or `0x15`; the new firmware **automatically detects each of these on Bus A** and requires the second scan to agree with the first. A1's actual addresses are therefore unknown until the real scan. No device collision occurs between `0x29` on Bus A and `0x29` on Bus B; a collision occurs only if two chips on the SAME bus share an address.
 
 ## Worktree setup: software build only
 
@@ -56,7 +56,7 @@ Inside **PlatformIO Serial Monitor**, NOT PowerShell:
 
 1. `h`: verify banner `KEVIN RESTORED A2 FOUR PHYSICAL SENSORS`.
 2. `c`: init Bus A and Bus B only.
-3. `i` then `i`: two **clean** 3-address scans each; Bus A must see `0x15,0x29,0x68`; Bus B must see `0x14,0x28,0x29`. Confirm `TWO_BUS_SCAN_OK consecutive=2`.
+3. `i` then `i`: two **clean** 3-address scans each; Bus A must see `0x68` plus **one** BHI360 address (`0x28`/`0x29`) and **one** BMM350 address (`0x14`/`0x15`); Bus B must see `0x14,0x28,0x29`. Confirm `TWO_BUS_SCAN_OK consecutive=2` and compare the two scans.
 4. `s`: both IMUs must report BHI `0x7A`, BMM `0x33`, `valid=1`; `FOUR_IMU_IDS_OK`.
 5. `m` **ONCE per cold power cycle**, after valid scans/identities: independently boots physical head B2 and new physical chest A1. Check both `IMU_BOOT_RESULT` values and `IMU_READY`.
 6. `d` optionally reads both boot diagnostics.
