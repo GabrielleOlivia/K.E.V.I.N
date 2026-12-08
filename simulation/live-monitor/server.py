@@ -100,8 +100,8 @@ class State:
                 self.ingest(kind, value)
 
     def _auto_step(self, line):
-        """Gated, automatic serial setup for legacy three-module and new
-        no-pressure dual-IMU/ToF firmware. Does not bypass firmware safeguards.
+        """Gated auto-setup for three-module, no-pressure, and restored-A2
+        four-physical-sensor firmware. Never bypass sensorhub safety gates.
         """
         if not self.auto_connect:
             return
@@ -115,6 +115,10 @@ class State:
                 self.firmware_mode = 'dual_imu_tof'
                 self.enabled['pressure'] = False
                 self.log('NO-PRESSURE firmware: pressure absent; virtual respiration stays synthetic.')
+            elif 'RESTORED A2 FOUR PHYSICAL SENSORS' in line:
+                self.firmware_mode = 'four_a2_restored'
+                self.enabled['pressure'] = True
+                self.log('Restored-A2 four-sensor firmware detected; expecting real pressure and both IMUs.')
             elif 'THREE-MODULE BENCH' in line:
                 self.firmware_mode = 'three_module'
             else:
@@ -128,7 +132,7 @@ class State:
             self.auto_stage = 'SCAN 1/2'
             self.bridge.send('i')
         elif self.auto_stage.startswith('SCAN') and line.startswith(
-                'TWO_BUS_SCAN_OK' if self.firmware_mode == 'dual_imu_tof' else 'THREE_SCAN_OK'):
+                'TWO_BUS_SCAN_OK' if self.firmware_mode in ('dual_imu_tof', 'four_a2_restored') else 'THREE_SCAN_OK'):
             try:
                 consecutive = int(line.rsplit('=', 1)[1])
             except (ValueError, IndexError):
@@ -152,7 +156,7 @@ class State:
             self.auto_stage = 'BOOT HEAD IMU'
             self.bridge.send('m')
         elif (line.startswith('FOUR_IMU_IDS_OK') and self.auto_stage == 'CHECK IMU IDS'
-              and self.firmware_mode == 'dual_imu_tof'):
+              and self.firmware_mode in ('dual_imu_tof', 'four_a2_restored')):
             self.auto_stage = 'BOOT BOTH IMUS'
             self.bridge.send('m')
         elif (line.startswith('IMU_READY role=head') and self.auto_stage == 'BOOT HEAD IMU'
@@ -160,9 +164,9 @@ class State:
             self.auto_stage = 'START ACQUISITION'
             self.bridge.send('g')
         elif (line.startswith('IMU_BOOT_RESULT role=chest ') and self.auto_stage == 'BOOT BOTH IMUS'
-              and self.firmware_mode == 'dual_imu_tof'):
-            # Both independent boot attempts have completed. Even an IMU boot
-            # failure must not block valid ToF ranging in no-pressure mode.
+              and self.firmware_mode in ('dual_imu_tof', 'four_a2_restored')):
+            # Both independent boot attempts completed. Other validated
+            # physical sensors remain available if one IMU fails.
             self.auto_stage = 'START ACQUISITION'
             self.bridge.send('g')
         elif (line.startswith(('PRESSURE_PRESENT ', 'TOF_READY ', 'ACQUIRE_START '))
