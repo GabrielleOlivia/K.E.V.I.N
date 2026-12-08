@@ -93,3 +93,28 @@ The user uploaded the actual `KEVIN TWO-BUS I2C PROBE v1 2026-11-30` output afte
 - Older physical ToF identified as VL6180X (ID `0xB4`) and passed live hand-ranging in the 7 Dec separate experiment, but it still requires a current identity/ranging test in the combined setup.
 - After checking the solder repair/wiring/rail again before changed wiring or new flash, use PlatformIO `kevin_four_a2_restored` with guarded `h,c,i,i,s,m,d,g`. Both IMUs must report independent boot statuses; record actual valid raw ADC, ToF and both accelerometer frames before claiming integration success.
 
+## Later 8 Dec 2026 four-sensor firmware — A2 pressure missing, integration blocked
+
+User's physical serial output from the new **KEVIN RESTORED A2 FOUR PHYSICAL SENSORS v0.1** firmware (two Bus A/B, not Backbone) shows:
+
+```text
+# STATUS pressure_A2_ack=0 tof_B1_ack=1 tof_initialized=0 pressure_wire=2 tof_wire=0
+# SCAN_START bus=A1+A2
+# SCAN_FOUND bus=A1+A2 address=0x15
+# SCAN_FOUND bus=A1+A2 address=0x29
+# SCAN_END bus=A1+A2 count=2 pass=0
+# SCAN_START bus=B1+B2
+# SCAN_FOUND bus=B1+B2 address=0x14
+# SCAN_FOUND bus=B1+B2 address=0x28
+# SCAN_FOUND bus=B1+B2 address=0x29
+# SCAN_END bus=B1+B2 count=3 pass=1
+# TWO_BUS_SCAN_OK consecutive=0
+# IMU_ID role=head bhi=7A bmm=33 valid=1
+# IMU_ID role=chest bhi=7A bmm=33 valid=1
+# FOUR_IMU_IDS_OK
+# IMU_START_BLOCKED need c, two clean i (2 buses), s, then m
+```
+
+The second scan was identical. **No 0x68 ACK**; Wire code 2 is address-phase NACK; firmware gate correctly refused BHI360 firmware upload. No sensor acquisition has run. The same physical arrangement using the previous **KEVIN TWO-BUS I2C PROBE** image had 0x68 consistently ACK in 10/10 targeted checks, along with two valid IMU chip IDs. These data do not establish whether source/image, a reset/boot sequence, intermittent cable/solder, power delivery, or another transient caused the difference. Comparing the implementations showed both use A-side PA16/PA17 SERCOM1, 100 kHz, and address-only I2C scanning; restored firmware intentionally does **not** configure the pressure ADC before the first `c,i` checks.
+
+**Next controlled A/B experiment:** keep the exact connected hardware and cables unchanged after verifying electrical safety; close Serial Monitor; reflash only `kevin_i2c_probe` with PlatformIO; open monitor and run `c,i,r` (non-configuring). If 0x68 ACK returns, suspect image-dependent initialization/reset/timing, not proven hardware repair. If 0x68 remains missing, power down, inspect A2 header/cable continuity, 3.3V and ground and test the pressure board alone only after verified cable/power. Avoid repeated BHI firmware upload `m` while the pressure address is missing. Do NOT infer pressure or air volume from ACKs.
