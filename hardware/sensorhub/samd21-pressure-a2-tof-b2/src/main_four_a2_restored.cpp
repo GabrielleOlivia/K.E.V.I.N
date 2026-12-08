@@ -124,14 +124,29 @@ int8_t busRead(uint8_t reg, uint8_t *data, uint32_t length, void *context) {
 }
 int8_t busWrite(uint8_t reg, const uint8_t *data, uint32_t length, void *context) {
   Imu *node = static_cast<Imu *>(context);
-  if (!node || !data || length == 0 || length > kWriteLimit) return -1;
+  if (!node || !data || length == 0 || length > kWriteLimit) {
+    Serial.print("# IMU_IO_REJECT write_len="); Serial.println(length);
+    return -1;
+  }
   node->bus.beginTransmission(node->bhiAddr);
-  if (node->bus.write(reg) != 1 ||
-      node->bus.write(data, length) != length) return -1;
+  const size_t regWritten = node->bus.write(reg);
+  const size_t payloadWritten = node->bus.write(data, length);
+  if (regWritten != 1 || payloadWritten != length) {
+    Serial.print("# IMU_IO_FAIL buffer role="); Serial.print(node->role);
+    Serial.print(" register=0x"); Serial.print(reg, HEX);
+    Serial.print(" reg_bytes="); Serial.print(regWritten);
+    Serial.print(" payload_bytes="); Serial.print(payloadWritten);
+    Serial.print(" expected="); Serial.println(length);
+    (void)node->bus.endTransmission(true);
+    return -1;
+  }
   const uint8_t result = node->bus.endTransmission(true);
   if (result) {
     Serial.print("# IMU_IO_FAIL write role="); Serial.print(node->role);
-    Serial.print(" register=0x"); Serial.println(reg, HEX);
+    Serial.print(" address=0x"); Serial.print(node->bhiAddr, HEX);
+    Serial.print(" register=0x"); Serial.print(reg, HEX);
+    Serial.print(" length="); Serial.print(length);
+    Serial.print(" wire_status="); Serial.println(result);
     return -1;
   }
   return 0;
@@ -217,6 +232,9 @@ bool bootImu(Imu &node) {
     rc = bhi360_upload_firmware_to_ram_partly(
       &bhi360_firmware_image[pos], fwSize, pos, n, &node.dev);
     if (rc != BHI360_OK) {
+      Serial.print("# IMU_UPLOAD_STOP role="); Serial.print(node.role);
+      Serial.print(" attempted_offset="); Serial.print(pos);
+      Serial.print(" bytes_in_chunk="); Serial.println(n);
       imuError(node, "firmware_upload", rc); return false;
     }
     if (pos % 12288 == 0) {
