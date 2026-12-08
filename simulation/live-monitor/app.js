@@ -118,7 +118,7 @@ function paint(s){
   setText('appStatus',s.source==='serial'?(s.serial_connected?'COM PORT CONNECTED':'COM NOT CONNECTED'):'LOCAL SIMULATOR ACTIVE');
   setText('initStage',s.auto_stage||'MANUAL');
   $('liveSetupBanner').classList.toggle('connected',s.source==='serial'&&s.serial_connected);
-  setText('liveBannerMessage',s.source==='serial'?(s.serial_connected?`Physical setup: ${s.auto_stage}. ${s.firmware_mode==='dual_imu_tof'?'A1 chest, B1 ToF, B2 head; pressure deliberately OFF.':'Check the sensor status cards for live readings.'}`:'Select Connect + start sensors after closing PlatformIO Serial Monitor.'): 'NOT LIVE: replay/demo selected. Choose LIVE COM3 to measure physical motion.');
+  setText('liveBannerMessage',s.source==='serial'?(s.serial_connected?`Physical setup: ${s.auto_stage}. ${s.firmware_mode==='dual_imu_tof'?'A1 chest, B1 ToF, B2 head; pressure deliberately OFF.':s.firmware_mode==='four_a2_restored'?'Four physical sensors: A1 chest, A2 pressure, B1 ToF, B2 head.':'Check the sensor status cards for live readings.'}`:'Select Connect + start sensors after closing PlatformIO Serial Monitor.'): 'NOT LIVE: replay/demo selected. Choose LIVE COM3 to measure physical motion.');
   $('bannerConnect').textContent=s.serial_connected&&s.source==='serial'?'● COM3 connected':'Connect + start sensors';
   $('bannerConnect').disabled=s.serial_connected&&s.source==='serial';
   $('connectBtn').disabled=s.serial_connected;
