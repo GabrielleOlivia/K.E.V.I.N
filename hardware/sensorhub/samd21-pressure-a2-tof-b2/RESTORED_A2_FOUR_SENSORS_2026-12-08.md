@@ -79,3 +79,17 @@ Only `valid=1` is live physical telemetry; no synthetic fallbacks should be pres
 The feature branch updates `simulation/live-monitor/server.py` automatic setup to recognize this exact banner and perform guarded `h,c,i,i,s,m,g`. `app.js` labels the restored A2 topology. To use it after manually completing hardware validation, **close PlatformIO Serial Monitor first** (only one app can own COM3). Run `py -3 -m unittest discover -s tests -v` and `py -3 server.py` from `simulation/live-monitor`, open http://127.0.0.1:8765/, choose LIVE COM3 and Connect + start sensors.
 
 **Unverified:** no new physical results, no new IMU address, no proven pressure reconnection at A2, and no new firmware compile result in the current repository tools. Please preserve and share new logs rather than inventing any outcomes.
+
+## Real hardware checkpoint — 8 Dec 2026, 14:00 (COM3 diagnostic)
+
+The user uploaded the actual `KEVIN TWO-BUS I2C PROBE v1 2026-11-30` output after repairing A2 and replacing one IMU:
+
+- `# BUS_READY A=A1+A2 B=B1+B2 hz=100000`.
+- Bus A addresses `0x15,0x29,0x68`; Bus B addresses `0x14,0x28,0x29`; counts three on each bus. The repaired A2 pressure module is the only expected `0x68` source on Bus A.
+- Chip identity read on Bus A `bhi_id=0x7A bhi_match=1 bmm_id=0x33 bmm_match=1`; on Bus B `bhi_id=0x7A bhi_match=1 bmm_id=0x33 bmm_match=1`.
+- Ten consecutive targeted address-ACK rounds for all six addresses; **60/60 ACKs**, all `wire_status=0 ack=1`.
+- Historical PROBE labels `head_BHI360_candidate` on Bus A and `chest_BHI360_candidate` on Bus B do NOT correspond to the **current** physical intended roles: new chest on A1, known-good head on B2. Probe prints those fixed old labels, unrelated to what was physically mounted.
+- Probe explicitly performs **no Bosch firmware upload, no pressure ADC conversion, no ToF model identification and no ranging**. No actual 4-sensor acquisition has yet been confirmed. `0x68` ACK and 60/60 short-term checks are highly encouraging evidence for A2 digital reachability but not proof of repaired solder reliability under mechanical stress or accurate pressure measurement.
+- Older physical ToF identified as VL6180X (ID `0xB4`) and passed live hand-ranging in the 7 Dec separate experiment, but it still requires a current identity/ranging test in the combined setup.
+- After checking the solder repair/wiring/rail again before changed wiring or new flash, use PlatformIO `kevin_four_a2_restored` with guarded `h,c,i,i,s,m,d,g`. Both IMUs must report independent boot statuses; record actual valid raw ADC, ToF and both accelerometer frames before claiming integration success.
+
