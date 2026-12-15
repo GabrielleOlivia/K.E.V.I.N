@@ -84,7 +84,9 @@ if ($LASTEXITCODE -ne 0) { throw 'Bosch SDK verification failed' }
 py -3 -m platformio run -e kevin_pressure_tof_head
 ```
 
-The result for each target is `.pio/build/<environment>/firmware.bin`. For VS Code, open the folder containing [this platformio.ini](platformio.ini). On a host with GCC and G++, run `python tests/imu_upload/test_imu_upload.py -v` after installing the SDK. It tests the isolated audit sketch on a simulated bus.
+Each build writes `.pio/build/<environment>/firmware.bin`. Copy the first binary outside `.pio` before installing the Bosch SDK if you need both locally. PlatformIO can clear earlier builds when libraries change. The Actions artifact keeps one folder per target.
+
+For VS Code, open the folder containing [this platformio.ini](platformio.ini). On a host with GCC and G++, run `python tests/imu_upload/test_imu_upload.py -v` after installing the SDK. It tests the isolated audit sketch on a simulated bus.
 
 ## Physical ports
 
