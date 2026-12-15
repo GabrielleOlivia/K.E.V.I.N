@@ -1,3 +1,41 @@
+# K.E.V.I.N. — SensorHub app integration
+
+Infant Advanced Life Support Monitor **training simulator** · HAN Embedded Systems Engineering
+
+**For the app developer: start with [the SensorHub handoff guide](hardware/sensorhub/samd21-pressure-a2-tof-b2/HANDOFF.md).** This branch is the team's integration entry point; no experimental branch hunting is necessary.
+
+| Firmware target | Sensors | Status |
+| --- | --- | --- |
+| `kevin_pressure_tof` (default) | Pressure A2, ToF B1 | November bench baseline; raw simultaneous readings observed, intermittent faults remain. Retest repaired A2. |
+| `kevin_pressure_tof_head` | Pressure A2, ToF B1, head IMU B2 | Integration candidate; head independently passed, combined new build still requires acceptance. |
+
+Both use USB serial 115200 baud and identical pressure/ToF record fields. The second adds head XYZ data. The suspect chest IMU is excluded.
+
+- [Setup and firmware selection](hardware/sensorhub/samd21-pressure-a2-tof-b2/HANDOFF.md#setup)
+- [App serial interface](hardware/sensorhub/samd21-pressure-a2-tof-b2/HANDOFF.md#app-interface-same-data-record-format-in-both-versions)
+- [Python decoder and operator console](hardware/sensorhub/samd21-pressure-a2-tof-b2/examples/serial_reader.py)
+- [Bench acceptance checklist](hardware/sensorhub/samd21-pressure-a2-tof-b2/HANDOFF.md#acceptance-checklist-before-calling-a-build-working)
+- [Branch guide](BRANCHES.md)
+
+### Repository navigation
+
+```text
+hardware/sensorhub/samd21-pressure-a2-tof-b2/
+  HANDOFF.md
+  platformio.ini
+  src/main_pressure_tof_handoff.cpp
+  src/main_three_handoff.cpp
+  examples/serial_reader.py
+  BENCH_PROGRESS_2026-11-22.md
+  IMU_UPLOAD_AUDIT.md
+integration/          Existing host simulator (separate project)
+```
+
+Historical firmware and diagnostics remain available for engineering reproducibility. Use the two named targets above for app integration. This is not a clinical device; pressure counts are not calibrated and head-only acceleration is not a relative neck angle.
+
+<details>
+<summary>Previous project README (historical pressure PoC and host simulator)</summary>
+
 > **New: K.E.V.I.N. Interactive Sensor + Patient Scenario Lab (v0.4.0)**  
 > The complete host integration software, nine training scenarios (including arrest and blocked-airway demonstrations), synthetic sensors, interactive dashboard, tests and setup instructions are in **[integration/](integration/README.md)**. The original pressure-sensor firmware below is preserved.  
 > Run locally: `cd integration` then `python -m kevin --mode simulate`. Browser: `http://127.0.0.1:8765`.  
@@ -165,3 +203,6 @@ These checks exercise the firmware against simulated readings, including calibra
 If readings fail, record the serial output and check the USB serial port, Sensor A2 connection, power and verified PA16/PA17/SERCOM1 configuration. An I2C presence test can check whether `0x68` responds. Keep diagnostic firmware separate from the saved working detector.
 
 Build/upload success verifies programming, not communication with the pressure module. Do not return to the superseded PA12/PA13 mapping when troubleshooting Sensor A2.
+
+
+</details>
