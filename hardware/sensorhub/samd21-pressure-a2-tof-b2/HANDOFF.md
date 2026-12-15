@@ -89,6 +89,22 @@ py -3 examples/serial_reader.py COM3
 ```
 The decoder's eight self-tests passed on a host copy whose Git blob hash matched the committed script exactly. The USB console itself has not been tested with the physical hub during this handoff.
 
+## Develop without hardware
+
+Use the [synthetic stream generator](examples/mock_stream.py) while the SensorHub is unavailable. It produces the exact record shapes used by both firmware targets, with clearly marked synthetic data. No USB connection, firmware or pyserial installation is required.
+
+From this PlatformIO directory:
+```powershell
+py -3 examples/mock_stream.py --version 1 --seconds 30 > mock-v1.log
+py -3 examples/mock_stream.py --version 2 --seconds 30 --faults > mock-v2.log
+py -3 examples/mock_stream.py --version 1 --realtime --faults
+py -3 examples/mock_stream.py --self-test
+```
+
+Read the saved file in your app or launch the Python generator as a subprocess and consume stdout instead of serial input. Keep the application visibly in SIMULATION mode; never mix mock and physical readings. The --faults option introduces invalid ToF frames, missing pressure samples and (version 2) missing head samples. Use these to exercise invalid/stale handling. Mock input is a data-stream fixture, not a simulator of the firmware startup commands or hardware timing.
+
+The [GitHub Actions build checks](https://github.com/GabrielleOlivia/K.E.V.I.N/actions) are intended to compile both target environments and run the decoder and mock-stream tests. Check the latest run for this branch before treating a build as verified. No Actions test proves physical sensor acquisition.
+
 ## Acceptance checklist before calling a build working
 
 - Version 1: after separate sensor checks and combined scan, collect >=30 s of simultaneous **valid** pressure and ToF samples. Apply a gentle known pressure change and move a matte white target between ~30 and 60 mm. Both streams must respond; reject invalid 255 mm / nonzero error frames, investigate dropouts. Pressure counts are not calibrated.
