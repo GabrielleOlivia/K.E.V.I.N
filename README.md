@@ -1,3 +1,13 @@
+# K.E.V.I.N. — Advanced Life Support Monitor Training Simulator
+
+**App developers: [start with the SensorHub integration handoff](https://github.com/GabrielleOlivia/K.E.V.I.N/tree/handoff/sensorhub-integration).**
+
+The handoff branch provides two firmware targets: `kevin_pressure_tof` (historical two-sensor bench baseline; recheck current wiring) and `kevin_pressure_tof_head` (three-sensor candidate, combined acceptance pending). See the [setup and USB serial protocol](https://github.com/GabrielleOlivia/K.E.V.I.N/blob/handoff/sensorhub-integration/hardware/sensorhub/samd21-pressure-a2-tof-b2/HANDOFF.md) and [branch guide](https://github.com/GabrielleOlivia/K.E.V.I.N/blob/handoff/sensorhub-integration/BRANCHES.md). No chest IMU is required.
+
+The original pressure proof-of-concept README is preserved below.
+
+---
+
 # Pressure Sensor Test for the ModularSim SensorHub
 
 Phase 1 respiratory pressure-sensing proof of concept for the Advanced Life Support Monitor Simulator infant-manikin project.
