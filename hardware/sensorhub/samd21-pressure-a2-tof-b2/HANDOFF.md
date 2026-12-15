@@ -25,7 +25,7 @@ Both buses run at 100 kHz. Feather M0 Express is the PlatformIO build target, no
 
 ## Setup
 
-Install Git, Python 3 and PlatformIO (VS Code extension or CLI). In a fresh checkout:
+Install Git, Python 3.9+ and PlatformIO (VS Code extension or CLI). In a fresh checkout:
 ```powershell
 git clone --branch handoff/sensorhub-integration --single-branch https://github.com/GabrielleOlivia/K.E.V.I.N.git KEVIN-Handoff
 cd KEVIN-Handoff\hardware\sensorhub\samd21-pressure-a2-tof-b2
@@ -80,6 +80,14 @@ Illustrative records (not a new bench capture):
 Parse by prefix and key name, not column order; all fields after prefix are key=value. Records are asynchronous (not one synchronized packet). Version 1 nominal scheduling is ~4 Hz for each stream; version 2 pressure starts every 150 ms, ToF every 100 ms and head serial output is rate-limited to about 10 Hz. Actual timing depends on I2C/loop scheduling. Track the host's monotonic receipt time separately for each channel. Do not use stale readings as live; a suggested initial app stale threshold is 1 s, to tune after measuring actual intervals. A fault or invalid frame marks that channel unavailable immediately. No pressure or IMU fault frame is guaranteed for every failed read, so also enforce the stale timer. Never replace missing data with zero or a simulated measurement unless visibly labelled synthetic.
 
 See [examples/serial_reader.py](examples/serial_reader.py) for a minimal parser and serial reader. It is intentionally app-language independent at the protocol level; the Python sample is not a replacement for the teammate's application or an automatic startup controller. To use it, run the gated commands in the same session through its interactive stdin console. For integration into your own app, import parse_line and implement the same startup/freshness checks. Use `py -3 -m pip install pyserial` if needed.
+
+To run the example after closing PlatformIO Serial Monitor:
+```powershell
+py -3 examples/serial_reader.py --self-test
+py -3 -m pip install pyserial
+py -3 examples/serial_reader.py COM3
+```
+The decoder's eight self-tests passed on a host copy whose Git blob hash matched the committed script exactly. The USB console itself has not been tested with the physical hub during this handoff.
 
 ## Acceptance checklist before calling a build working
 
