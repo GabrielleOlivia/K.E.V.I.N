@@ -1,18 +1,16 @@
-name: BHI360 IMU probe build and tests
+name: Historical · BHI360 IMU probe build and tests
+# Reproduce the final diagnostic tree, independent of retired branch names.
 on:
-  push:
-    paths:
-      - "hardware/imu/diagnostics/**"
-      - ".github/workflows/imu-probe.yml"
-  pull_request:
-    paths:
-      - "hardware/imu/diagnostics/**"
-      - ".github/workflows/imu-probe.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
 jobs:
   firmware:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: 940b715378380ef0d254a700591d6c343cac9818
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'

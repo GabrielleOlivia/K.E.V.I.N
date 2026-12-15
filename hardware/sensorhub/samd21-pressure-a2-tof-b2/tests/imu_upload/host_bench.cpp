@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cassert>
 #include <iostream>
-#include "../../src/main_imu_audit.cpp"
+#include "main_imu_audit.cpp"
 
 HostSerial Serial;
 uint32_t clockMs;

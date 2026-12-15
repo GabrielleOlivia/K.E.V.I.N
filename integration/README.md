@@ -2,7 +2,7 @@
 
 Version 0.4.0 · HAN Embedded Systems Engineering · 9 November 2026
 
-**A working integration foundation and interactive patient-scenario lab for the infant training manikin.** Run it today with six simulated sensors. Tomorrow, replace the pressure simulation with the existing SAMD21 CSV stream, while keeping the same validation, state management, logs and dashboard.
+The scenario lab simulates six channels on a local dashboard. Its optional hardware adapters use the original pressure CSV and example JSONL protocols. To integrate the **current SensorHub** with an application, use the [USB guide](../hardware/sensorhub/samd21-pressure-a2-tof-b2/HANDOFF.md) instead.
 
 This is educational equipment. Test signals, candidate pressure events and geometry are not clinically validated patient measurements. The system does not control a medical monitor or actuators.
 
@@ -32,8 +32,8 @@ The current pressure firmware stays unchanged. The Pi owns the integration manag
 
 Requires Python **3.10 or newer**. Simulation, replay, tests and the dashboard use the standard library. No package installation is needed for those modes.
 
-1. Extract the ZIP.
-2. Open a terminal in `KEVIN_Sensor_Integration`, the folder containing this README and `pyproject.toml`.
+1. Start at the repository root.
+2. Run `cd integration` to enter the folder containing `pyproject.toml`.
 3. On Windows, create and use an environment:
 
    ```powershell
@@ -64,7 +64,7 @@ Manual controls only change simulated inputs. They cannot control physical senso
 
 The patient-scenario presets and responses are non-clinical software fixtures, and the virtual ECG is decorative. Neither these values nor the pressure excursion from a pinched airway proves actual air delivery or CPR success. The repeating signal generators are software fixtures. The `demo` fault schedule runs once: delayed head messages at 3–4 s, SpO₂ silence at 4–11 s, and invalid pressure at 6–8 s, followed by recovery. Small seeded pressure noise is always present. Rejected delayed packets appear in diagnostics. No automatic physiological interpretation is performed.
 
-## 2. Connect the existing pressure module tomorrow
+## 2. Use the legacy pressure CSV adapter
 
 Use the already verified Sensor A2 cable and configuration. Stop PlatformIO Serial Monitor/miniterm first: only one application can own the port.
 
@@ -93,7 +93,7 @@ python -m kevin --mode physical --pressure-port /dev/ttyACM0
 
 The pressure card shows **delta in ADC counts**, not kPa. Raw ADC, baseline, candidate count, state and validity flags remain in each message's `meta` and the log. `baseline` calibration means only that the old firmware accepted a stable zero; it is not a physical pressure calibration.
 
-A failed ADC read invalidates the baseline in the preserved firmware. Recovery requires the pressure to be at rest and manual `z` recalibration. The host does not automatically zero on reconnect. Stop the app, open a serial terminal at 115200 baud, send `z`, wait for `# READY`, close the terminal, then restart the app. Opening a port may reset some boards; observe the actual behavior. [Tomorrow's checklist](docs/TOMORROW_CHECKLIST.md) covers the full sequence.
+A failed ADC read invalidates the baseline in the preserved firmware. Recovery requires the pressure to be at rest and manual `z` recalibration. The host does not automatically zero on reconnect. Stop the app, open a serial terminal at 115200 baud, send `z`, wait for `# READY`, close the terminal, then restart the app. Opening a port may reset some boards; observe the actual behavior. [The original CSV bench checklist](https://github.com/GabrielleOlivia/K.E.V.I.N/blob/be08b0920761dac35545672d3fbcc6b4694b0eca/integration/docs/TOMORROW_CHECKLIST.md) covers the full sequence.
 
 Port permissions on Pi OS may require adding your user to the serial device's group (commonly `dialout`) and signing out/in. Prefer a stable `/dev/serial/by-id/...` path when available. The worker retries the configured path every second; it does not guess a different device after a port rename.
 
@@ -136,7 +136,7 @@ python -m platformio run -d firmware/node_example
 
 Do not upload the mock node over the working pressure board just to test integration. The example uses the repository's Feather M0 Express **build target**, not an asserted identity for every custom board. See [firmware notes](firmware/node_example/README.md).
 
-The exact executed checks, results and untested areas are recorded in [VALIDATION.md](docs/VALIDATION.md); raw run logs are in `validation/`.
+[November validation](https://github.com/GabrielleOlivia/K.E.V.I.N/blob/be08b0920761dac35545672d3fbcc6b4694b0eca/integration/docs/VALIDATION.md) and [original run logs](https://github.com/GabrielleOlivia/K.E.V.I.N/tree/be08b0920761dac35545672d3fbcc6b4694b0eca/integration/validation) cover earlier versions of this lab.
 
 ## Directory guide
 
@@ -158,8 +158,6 @@ The exact executed checks, results and untested areas are recorded in [VALIDATIO
 The app binds to loopback only. To view a Pi from your laptop, forward the port over SSH: `ssh -L 8765:127.0.0.1:8765 liv@baby-pi`, then open localhost on the laptop. This simple server is for local development and bench work, not a public internet service.
 
 Logs rotate at 10 MB with three backups (about 40 MB retained); archive them between experiments. Records contain raw wire lines, accepted messages, rejection reasons, periodic snapshots and UTC log timestamps. UTC is for human correlation; freshness uses the host monotonic clock. Logs flush each record but are not guaranteed durable under sudden power loss.
-
-No code has been pushed to GitHub. To adopt this into the existing repository, copy the `kevin/`, `config/`, `docs/`, `examples/`, `tests/` and packaging files into a dedicated integration subdirectory on a new branch. Keep the existing root pressure `src/` and `platformio.ini` in place; the included `pressure_legacy` tree is a provenance snapshot, not a replacement instruction.
 
 ## Interactive lab exercises (v0.3.1)
 

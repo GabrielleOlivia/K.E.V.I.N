@@ -3,6 +3,9 @@ on:
   push:
     branches:
       - handoff/sensorhub-integration
+      - main
+  pull_request:
+    branches: [main, handoff/sensorhub-integration]
   workflow_dispatch:
 permissions:
   contents: read

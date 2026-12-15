@@ -1,16 +1,15 @@
-# Branch guide — 15 December 2026
-
-For normal teamwork, use **main** as the project landing page and **handoff/sensorhub-integration** for sensor/app integration. The latter has both firmware versions; no extra branch per sensor combination.
+# Branch guide
 
 | Branch | Purpose |
 | --- | --- |
-| [main](https://github.com/GabrielleOlivia/K.E.V.I.N/tree/main) | Project landing page; original history retained |
-| [handoff/sensorhub-integration](https://github.com/GabrielleOlivia/K.E.V.I.N/tree/handoff/sensorhub-integration) | Current app-facing firmware targets and protocol |
-| [backup/working-pressure-a2-tof-b1-2026-11-22](https://github.com/GabrielleOlivia/K.E.V.I.N/tree/backup/working-pressure-a2-tof-b1-2026-11-22) | Historical pressure/ToF bench baseline; preserve |
-| [feature/imu-verified-upload-isolation-2026-12-08](https://github.com/GabrielleOlivia/K.E.V.I.N/tree/feature/imu-verified-upload-isolation-2026-12-08) | Corrected boot diagnostic and failed-chest evidence; preserve |
-| [feature/restored-a2-four-sensors-2026-12-08](https://github.com/GabrielleOlivia/K.E.V.I.N/tree/feature/restored-a2-four-sensors-2026-12-08) | Repair and four-sensor research; not app-ready |
-| [feature/three-sensor-head-b2-2026-12-01](https://github.com/GabrielleOlivia/K.E.V.I.N/tree/feature/three-sensor-head-b2-2026-12-01) | Historical source for three-sensor candidate |
+| [`main`](https://github.com/GabrielleOlivia/K.E.V.I.N/tree/main) | Project landing page, supported firmware and offline applications. Start here for a new checkout. |
+| [`handoff/sensorhub-integration`](https://github.com/GabrielleOlivia/K.E.V.I.N/tree/handoff/sensorhub-integration) | Application integration and firmware checks. Both configurations live in one [PlatformIO project](hardware/sensorhub/samd21-pressure-a2-tof-b2/platformio.ini). |
+| [`feature/imu-verified-upload-isolation-2026-12-08`](https://github.com/GabrielleOlivia/K.E.V.I.N/tree/feature/imu-verified-upload-isolation-2026-12-08) | [BHI360 isolation work](https://github.com/GabrielleOlivia/K.E.V.I.N/blob/940b715378380ef0d254a700591d6c343cac9818/hardware/sensorhub/samd21-pressure-a2-tof-b2/IMU_UPLOAD_AUDIT.md) and diagnostic sources. Keep separate from the application builds. |
 
-Other branches contain earlier diagnostics, STM32 work, host simulator/UI variants and pressure research. They are **not prerequisites for app integration**. They have not been deleted or force-pushed, and some may belong to teammates or contain unmerged work.
+Start changes to the sensor interface on the handoff branch. Run both builds and offline checks before promoting changes to `main`. Preserve the USB record fields and missing-data behavior. Capture separate physical evidence before reporting bench acceptance.
 
-Before pruning a branch, obtain agreement from the team, record its full tip SHA and whether it is merged or contains unique commits, create a permanent archive tag pointing to that SHA, and verify the tag remotely. Never delete branches solely because their names appear old. Preserve bench logs and the working baseline. Remote deletion is not part of this handoff. The handoff branch retains earlier source files and environments for reproducibility; only its two named targets are intended for the teammate.
+## Earlier work
+
+The [history index](docs/history.md) maps the 41 earlier branch names to exact snapshots. For bench findings use the [engineering notes](docs/engineering.md). Use the pinned links even if a historical branch still appears in the branch selector.
+
+The [original pressure firmware](https://github.com/GabrielleOlivia/K.E.V.I.N/blob/ebab6df89d7fffd9cad036b663a8db6e207929dc/src/main.cpp) and [September CSV logger](https://github.com/GabrielleOlivia/K.E.V.I.N/blob/80d4b6915a86d1c64f27daf8a2a1b0bb9d1dfbf2/src/main.cpp) used different serial formats. The scenario lab retains the latter as a [regression fixture](integration/firmware/pressure_legacy). Run the [current USB examples](hardware/sensorhub/samd21-pressure-a2-tof-b2/HANDOFF.md#develop-without-hardware) for application development.

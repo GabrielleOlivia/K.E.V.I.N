@@ -1,14 +1,16 @@
-name: K.E.V.I.N. live-sensor code checks
+name: Historical · K.E.V.I.N. live-sensor code checks
+# Reproduce the final diagnostic tree, independent of retired branch names.
 on:
-  push:
-    branches:
-      - feature/live-physical-sensors-v0.2
   workflow_dispatch:
+permissions:
+  contents: read
 jobs:
   python-simulator:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: 940b715378380ef0d254a700591d6c343cac9818
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -20,6 +22,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: 940b715378380ef0d254a700591d6c343cac9818
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"

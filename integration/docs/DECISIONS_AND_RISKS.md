@@ -2,9 +2,9 @@
 
 ## Evidence and reuse
 
-Repository inspected: [K.E.V.I.N., pressure branch](https://github.com/GabrielleOlivia/K.E.V.I.N/tree/feature/pressure-logging), pinned at `80d4b6915a86d1c64f27daf8a2a1b0bb9d1dfbf2`.
+Repository inspected: [K.E.V.I.N., pressure branch](https://github.com/GabrielleOlivia/K.E.V.I.N/tree/80d4b6915a86d1c64f27daf8a2a1b0bb9d1dfbf2), pinned at `80d4b6915a86d1c64f27daf8a2a1b0bb9d1dfbf2`.
 
-`firmware/pressure_legacy/UPSTREAM_MANIFEST.json` records the Git blob SHA of every included upstream text file. Source, configuration, native tests, notes and the recorded CSV were preserved. The generated upstream plot image was omitted; its optional plotting script remains, and needs matplotlib if you choose to regenerate it. The repository itself has not been modified or pushed.
+`firmware/pressure_legacy/UPSTREAM_MANIFEST.json` records the Git blob SHA of every included upstream text file. Source, configuration, native tests, notes and the recorded CSV were preserved. The generated upstream plot image was omitted; its optional plotting script remains, and needs matplotlib if you choose to regenerate it.
 
 The project source brief confirms the semester project, clients and aim of improving sensor/monitor interfaces and reliability. It does not establish new sensor pins, supply levels, pressure transfer functions or IMU register settings.
 

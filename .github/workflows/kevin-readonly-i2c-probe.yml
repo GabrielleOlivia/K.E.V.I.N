@@ -1,14 +1,16 @@
-name: K.E.V.I.N. independent I2C probe compilation
+name: Historical · K.E.V.I.N. independent I2C probe compilation
+# Reproduce the final diagnostic tree, independent of retired branch names.
 on:
-  push:
-    branches:
-      - diagnostic/four-sensor-i2c-2026-11-30
   workflow_dispatch:
+permissions:
+  contents: read
 jobs:
   compile-probe:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: 940b715378380ef0d254a700591d6c343cac9818
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"

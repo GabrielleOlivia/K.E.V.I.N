@@ -6,7 +6,7 @@ The physical driver knows how to speak to a chip; the integration manager should
 
 Today the Raspberry Pi (or development PC) runs the manager. It has the memory, logging and debugging facilities needed for the integration owner. SAMD21 nodes retain acquisition timing, local initialization/calibration and sensor faults. We do not put Python on SAMD21 or assume a single MCU can service every peripheral at the required rate.
 
-The diagram in the main README is the implemented flow. `docs/architecture.mmd` contains its Mermaid source.
+The [scenario lab README](../README.md) shows the lab data flow. `docs/architecture.mmd` contains its Mermaid source.
 
 ## Ten responsibilities
 

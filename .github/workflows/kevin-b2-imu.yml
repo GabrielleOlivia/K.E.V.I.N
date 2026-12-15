@@ -1,14 +1,16 @@
-name: B2 second IMU ID + accelerometer build
+name: Historical · B2 second IMU ID + accelerometer build
+# Reproduce the final diagnostic tree, independent of retired branch names.
 on:
-  push:
-    branches:
-      - feature/b2-second-imu-xyz-test-2026-11-23
   workflow_dispatch:
+permissions:
+  contents: read
 jobs:
   source-guardrails:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: 940b715378380ef0d254a700591d6c343cac9818
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -18,6 +20,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: 940b715378380ef0d254a700591d6c343cac9818
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -29,6 +33,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: 940b715378380ef0d254a700591d6c343cac9818
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"

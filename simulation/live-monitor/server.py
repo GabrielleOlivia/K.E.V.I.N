@@ -24,6 +24,7 @@ RECORDED = json.loads((ROOT / 'assets' / 'recorded_bench.json').read_text(encodi
 SENSORS = ('pressure', 'tof', 'imu', 'imu_chest')
 STATIC = {'/': ('index.html', 'text/html'), '/app.js': ('app.js', 'application/javascript'),
           '/styles.css': ('styles.css', 'text/css'),
+          '/cpr_rate_display.js': ('cpr_rate_display.js', 'application/javascript'),
           '/monitor_audio.js': ('monitor_audio.js', 'application/javascript')}
 
 

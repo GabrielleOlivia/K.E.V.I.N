@@ -4,7 +4,7 @@ This is a **synthetic bench testing interface**, not a patient monitor or contro
 
 ## Run and interact
 
-From the project root:
+Run this command from the `integration/` directory.
 
 ```sh
 python -m kevin --mode simulate
