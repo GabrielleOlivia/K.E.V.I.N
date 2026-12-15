@@ -1,0 +1,24 @@
+name: Historical · K.E.V.I.N. three-module B2 head firmware build
+# Reproduce the final diagnostic tree, independent of retired branch names.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compile-three-module-sensorhub:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 940b715378380ef0d254a700591d6c343cac9818
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install PlatformIO
+        run: python -m pip install platformio
+      - name: Install official Bosch BHI360 driver/header
+        working-directory: hardware/sensorhub/samd21-pressure-a2-tof-b2
+        run: python scripts/vendor_bhi360_four.py
+      - name: Compile SAMD21 head-only three-module firmware
+        working-directory: hardware/sensorhub/samd21-pressure-a2-tof-b2
+        run: pio run -e kevin_three_sensors
