@@ -1,4 +1,4 @@
-name: K.E.V.I.N. snapshot Archive (one time)
+name: K.E.V.I.N. snapshot DeleteVerified (one time)
 on:
   push:
     branches: [handoff/sensorhub-integration]
@@ -11,7 +11,7 @@ jobs:
       github.repository_id == '1379779580' &&
       github.actor == 'GabrielleOlivia' &&
       github.run_attempt == 1 &&
-      github.event.before == 'e054fc5d428c83fa6c73ab48d8808744e1cde2ad' &&
+      github.event.before == '8cb6369b7c835555cd85774ace9130eb665ce3a7' &&
       github.event.forced == false
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -19,7 +19,7 @@ jobs:
       contents: write
       pull-requests: read
     steps:
-      - name: Archive the 41 reviewed tips
+      - name: DeleteVerified the 41 reviewed tips
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -267,4 +267,4 @@ jobs:
           } finally {
               if (Test-Path -LiteralPath $scratch) { Remove-Item -LiteralPath $scratch -Recurse -Force }
           }
-          } -Mode Archive
+          } -Mode DeleteVerified
