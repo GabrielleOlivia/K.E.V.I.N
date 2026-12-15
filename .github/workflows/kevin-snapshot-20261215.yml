@@ -1,0 +1,270 @@
+name: K.E.V.I.N. snapshot Archive (one time)
+on:
+  push:
+    branches: [handoff/sensorhub-integration]
+    paths: [.github/workflows/kevin-snapshot-20261215.yml]
+permissions: {}
+jobs:
+  snapshots:
+    if: >-
+      github.repository == 'GabrielleOlivia/K.E.V.I.N' &&
+      github.repository_id == '1379779580' &&
+      github.actor == 'GabrielleOlivia' &&
+      github.run_attempt == 1 &&
+      github.event.before == 'e054fc5d428c83fa6c73ab48d8808744e1cde2ad' &&
+      github.event.forced == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      - name: Archive the 41 reviewed tips
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          & {
+          #Requires -Version 5.1
+          <#
+          .SYNOPSIS
+          Review or retire the 41 K.E.V.I.N. snapshots audited on 15 December 2026.
+          .DESCRIPTION
+          Requires Git and GitHub CLI signed in to github.com with repository write access.
+          Run from any folder. No files or configuration in your checkout are changed.
+          Plan is read-only. Archive creates and checks tags. DeleteVerified requires
+          every tag to exist already. Apply performs both phases with a fresh check.
+          Any changed tip, missing evidence, unexpected protection or open PR stops the run.
+          A failure can leave verified tags in place. Never replace or delete those tags.
+          .EXAMPLE
+          .\KEVIN-Cleanup.ps1
+          .EXAMPLE
+          .\KEVIN-Cleanup.ps1 -Mode Archive
+          .EXAMPLE
+          .\KEVIN-Cleanup.ps1 -Mode DeleteVerified
+          .EXAMPLE
+          .\KEVIN-Cleanup.ps1 -Mode Apply
+          #>
+          [CmdletBinding()]
+          param([ValidateSet('Plan','Archive','DeleteVerified','Apply')][string]$Mode = 'Plan')
+          Set-StrictMode -Version Latest
+          $ErrorActionPreference = 'Stop'
+          $repository = 'GabrielleOlivia/K.E.V.I.N'
+          $url = "https://github.com/$repository.git"
+          $prefix = 'refs/tags/archive/2026-12-15/'
+          $protected = @('main','handoff/sensorhub-integration','feature/imu-verified-upload-isolation-2026-12-08')
+          $expected = [ordered]@{}
+          $manifest = @'
+          8df5f244b16e74b4fb99fbaf75c8c1f9ad17aa9d backup/working-pressure-a2-tof-b1-2026-11-22
+          3f68afd405d2f0e13cc73d9c71afe46a280b064b checkpoint/three-module-i2c-scan-2026-11-23
+          ae336c58ba3c028a72742469800bb0aa34260edd diagnostic/four-sensor-i2c-2026-11-30
+          aef08a1a681b89f11737f24517a9b3ec0d4157b5 feature/b2-second-imu-xyz-test-2026-11-23
+          2a947ba55f825090b93da23972ca237dea1c88ab feature/backbone-pressure-probe-2026-12-07
+          473a17f0c23db55117245ca68d1b6c27a134b8d4 feature/bhi360-imu-diagnostics
+          47e4ef8e9e8e32d53cfeb2fc64836bd01d200280 feature/chest-a1-isolated-diagnostic-2026-12-07
+          936294c4524345507f25228a0145bc2d307f6ff1 feature/dual-bhi360-motion
+          83754ef231e5d773264fc827c119021c8a247cf0 feature/dual-imu-tof-no-pressure-2026-12-07
+          f54e1b2ad5f1d94682aedd7594f72badbf9a0160 feature/four-sensor-live-integration-2026-11-23
+          d34575b508a1f2aeb68d4d2405450c892c6d24fa feature/four-sensors-backbone-2026-12-07
+          9262e778c195d96d3f943f32637b79dc1d90e2a8 feature/imu-ab-swap-test-2026-12-07
+          d37e0e3d9b56222f9890453359b30e98676af540 feature/imu-chest-first-crc-debug-2026-12-08
+          36865ad7f6c23fbdc5c098905598b6cb29024d4d feature/interactive-sensor-integration
+          e7165c393903eb8fc90f626be0eeb4c2bef0d8f9 feature/kevin-interactive-patient-simulator-v0.1
+          f2a95c3d3aec20fa375aa2e8ad3e9edb99d3d054 feature/live-physical-sensors-v0.2
+          b937ba758844c411dadf0464ef46e29c1a4ff364 feature/live-simulator-v2-2026-12-01
+          b3e3d02fa830ce216c5b89a75be540a12540a397 feature/live-simulator-v3-physical-first-2026-12-01
+          78ebe337cf1098ab4bda519b1d5aba231baf1f6e feature/patient-scenario-lab
+          9d07bc57dc36ef7bec19bc6ed2814ee5814914a6 feature/pressure-baseline-deadband-2026-12-01
+          03a8af31c4b360456947a810fa9c132b50ac0687 feature/pressure-demo-dashboard
+          03a65522e06b0915706659098e8c5c3e056e4a79 feature/pressure-imu-integration
+          80d4b6915a86d1c64f27daf8a2a1b0bb9d1dfbf2 feature/pressure-logging
+          80b2396aac30e96e462609088eb53cd603e4921c feature/respiratory-slider-ui
+          b1ca4bcd9994eac4d1a787da2a797ae3e8c2f9c9 feature/restored-a2-four-sensors-2026-12-08
+          7d32bba69bb42ca62606eb4fb2ffed558f6ceccc feature/samd21-a2-pressure-b1-tof-a1-bhi360-probe
+          8df5f244b16e74b4fb99fbaf75c8c1f9ad17aa9d feature/samd21-a2-pressure-b1-tof-bench-2026-11-22
+          3f2e8e7268694c24143381792b06160302ce5ef4 feature/samd21-pressure-a2-tof-b1-live
+          becb92ffba26a5259b5919c555f6bc35d2302245 feature/samd21-pressure-a2-tof-b2-diagnostic
+          0f58395acc99bba6b018d9d7a4c18f991d7d5517 feature/samd21-vl6180x-a1-live-ranging
+          b76205ded0c3e2cc1d97c48853a0901ed3ab52fa feature/samd21-vl6180x-tof-a1-diagnostic
+          1341cc7f8fa87b6279ef886080070fcf15cf6cb1 feature/stm32f405-pressure-only-porta-lower
+          31a9dc5a4d76ee103d3a8909a7a334c3c0b9a2c9 feature/stm32f405-pressure-only-porta-lower-bench
+          bedb9d77994613d1f4cf8fd9b9806a5ccdb49a24 feature/stm32f405-pressure-only-porta-upper-bench
+          2060534b71e97bb16f8510efc0b6889230a14969 feature/stm32f405-pressure-porta-probe
+          c46e64ef12b6784138bd4b34fa6c132871e516ed feature/stm32f405-pressure-shared-i2c1-test
+          e7062e78e12f10da0f75930529ebbbf7f6157226 feature/stm32f405-pressure-tof-integration
+          732479bec89b5ffa8e6d05ef176da7a108935d23 feature/stm32f405-pressure-tof-live-bench
+          03ce42cd4e9597d064f5c7a0802ff99db0c2271c feature/stm32f405-sensorhub-bringup
+          b937ba758844c411dadf0464ef46e29c1a4ff364 feature/three-sensor-head-b2-2026-12-01
+          d58f481205af6a81543e5e65b624cb18f2f20a74 review/samd21-a2-b2-bench
+          '@
+          foreach ($line in ($manifest -split '\r?\n')) {
+              if ($line -cnotmatch '^([a-f0-9]{40}) ((?:backup|checkpoint|diagnostic|feature|review)/[A-Za-z0-9._/-]+)$') {
+                  throw 'Invalid snapshot entry'
+              }
+              $name = $Matches[2]
+              $oid = $Matches[1]
+              if ($protected -contains $name -or $expected.Contains($name)) { throw "Protected or duplicate name $name" }
+              $expected.Add($name, $oid)
+          }
+          if ($expected.Count -ne 41) { throw 'Incomplete snapshot list' }
+
+          function Read-GitHub {
+              param([string]$Endpoint)
+              $response = & gh api --hostname github.com -H 'Cache-Control: no-cache' "repos/$repository$Endpoint"
+              if ($LASTEXITCODE -ne 0 -or !$response) { throw "GitHub API unavailable at $Endpoint" }
+              $data = ($response -join [Environment]::NewLine).Trim()
+              if ($Endpoint -and !$data.StartsWith('[')) { throw "Expected a list at $Endpoint" }
+              if ($data -ne '[]') { $data | ConvertFrom-Json }
+          }
+
+          function Read-BranchData {
+              $metadata = Read-GitHub ''
+              if ($metadata.id -ne 1379779580 -or $metadata.full_name -cne $repository -or
+                  $metadata.default_branch -cne 'main' -or $metadata.archived) { throw 'Unexpected repository or default branch' }
+              $branches = [System.Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
+              for ($page = 1; $page -le 100; $page++) {
+                  $items = @(Read-GitHub "/branches?per_page=100&page=$page")
+                  foreach ($item in $items) { $branches.Add($item.name, $item) }
+                  if ($items.Count -lt 100) { break }
+              }
+              if ($page -gt 100) { throw 'Incomplete branch list' }
+              # Even an unrelated open draft pauses this one-off cleanup. This covers
+              # PR heads, fork PRs, and target branches without trusting fork metadata.
+              $open = @(Read-GitHub '/pulls?state=open&per_page=1')
+              if ($open.Count -gt 0) { throw "Open pull request #$($open[0].number) detected. No pruning." }
+              return $branches
+          }
+
+          function Invoke-CheckedGit {
+              $output = & git -C $scratch -c 'credential.helper=' -c 'credential.https://github.com.helper=!gh auth git-credential' -c 'core.hooksPath=hooks' -c 'push.followTags=false' @args
+              if ($LASTEXITCODE -ne 0) { throw "Git $($args[0]) failed. Recheck remote state before retrying." }
+              return $output
+          }
+
+          function Read-RemoteState {
+              param([switch]$RequireAllTags, [switch]$AfterDelete)
+              $branches = Read-BranchData
+              $refs = [System.Collections.Generic.Dictionary[string,string]]::new([StringComparer]::Ordinal)
+              foreach ($entry in @(Invoke-CheckedGit ls-remote --refs origin 'refs/heads/*' "$prefix*")) {
+                  if ($entry -cnotmatch '^([0-9a-f]{40})\s+(refs/\S+)$') { throw 'Unexpected remote ref' }
+                  $refs.Add($Matches[2], $Matches[1])
+              }
+              foreach ($name in $protected) {
+                  if (!$branches.ContainsKey($name) -or !$refs.ContainsKey("refs/heads/$name") -or
+                      $refs["refs/heads/$name"] -cne $branches[$name].commit.sha) { throw "Check active branch $name" }
+              }
+              $present = @()
+              $missing = @()
+              foreach ($name in $expected.Keys) {
+                  $sha = $expected[$name]
+                  $head = "refs/heads/$name"
+                  $tag = $prefix + $name
+                  if ($protected -contains $name) { throw "Refusing active branch $name" }
+                  if ($refs.ContainsKey($tag)) {
+                      if ($refs[$tag] -cne $sha) { throw "Archive tag mismatch for $name" }
+                  } elseif ($RequireAllTags -or !$refs.ContainsKey($head)) {
+                      throw "Missing required archive for $name"
+                  } else { $missing += $name }
+                  if ($branches.ContainsKey($name) -ne $refs.ContainsKey($head)) { throw "API and Git disagree on $name" }
+                  if ($refs.ContainsKey($head)) {
+                      if ($AfterDelete) { throw "Branch still present after deletion $name" }
+                      $info = $branches[$name]
+                      if ($info.protected -ne $false -or $info.commit.sha -cne $sha -or $refs[$head] -cne $sha) {
+                          throw "Changed or protected branch $name"
+                      }
+                      $present += $name
+                  }
+              }
+              Write-Host "Verified $($expected.Count - $missing.Count) of 41 exact archive tags. Remaining reviewed branches $($present.Count)."
+              [pscustomobject]@{ Present = $present; Missing = $missing }
+          }
+
+          function Send-ReviewedBatch {
+              param([string[]]$Names, [switch]$Delete)
+              if (!$Names.Count) { return }
+              $zero = '0' * 40
+              $specs = @()
+              $allowed = @()
+              foreach ($name in $Names) {
+                  if (!$expected.Contains($name) -or $protected -contains $name) { throw "Refusing $name" }
+                  $sha = $expected[$name]
+                  $tip = Invoke-CheckedGit rev-parse --verify "refs/remotes/origin/$name"
+                  if ($tip -cne $sha) { throw "Unexpected fetched tip for $name" }
+                  if ($Delete) {
+                      $specs += ":refs/heads/$name"
+                      $allowed += "$zero refs/heads/$name $sha"
+                  } else {
+                      $specs += $sha + ':' + $prefix + $name
+                      $allowed += "$sha $prefix$name $zero"
+                  }
+              }
+              # The Git pre-push hook sees the remote's actual advertised old OIDs.
+              # Refuse races before sending the batch. The receiving end also checks
+              # those old OIDs in one atomic ref transaction. No forced updates.
+              $hook = @'
+          #!/bin/sh
+          set -eu
+          file=hooks/approved
+          count=0
+          while read -r localref localoid remoteref remoteoid; do
+              grep -Fqx -e "$localoid $remoteref $remoteoid" "$file" || {
+                  echo "Remote ref changed or unapproved update: $remoteref" >&2
+                  exit 1
+              }
+              count=$((count+1))
+          done
+          test "$count" -eq "$(wc -l < "$file" | tr -d '[:space:]')" || exit 1
+          open=$(gh api --hostname github.com -H 'Cache-Control: no-cache' 'repos/GabrielleOlivia/K.E.V.I.N/pulls?state=open&per_page=1' --jq length)
+          test "$open" = "0" || { echo "A PR opened during cleanup" >&2; exit 1; }
+          '@
+              $hookDir = Join-Path $scratch 'hooks'
+              [void][IO.Directory]::CreateDirectory($hookDir)
+              $hookPath = Join-Path $hookDir 'pre-push'
+              $lf = [string][char]10
+              [IO.File]::WriteAllText($hookPath, $hook.Replace([string][char]13, '') + $lf, [Text.Encoding]::ASCII)
+              [IO.File]::WriteAllText((Join-Path $hookDir 'approved'), ($allowed -join $lf) + $lf, [Text.Encoding]::ASCII)
+              if ([Environment]::OSVersion.Platform -eq [PlatformID]::Unix) {
+                  & chmod 700 $hookPath
+                  if ($LASTEXITCODE -ne 0) { throw 'Cannot enable Git race check' }
+              }
+              if ($Delete) {
+                  $fresh = Read-RemoteState -RequireAllTags
+                  if (($fresh.Present -join '|') -cne ($Names -join '|')) { throw 'Branch list changed' }
+              }
+              Invoke-CheckedGit push --atomic --porcelain origin @specs | ForEach-Object { Write-Host $_ }
+          }
+
+          $null = Get-Command git,gh -CommandType Application
+          $scratch = Join-Path ([IO.Path]::GetTempPath()) ('kevin-ref-audit-' + [guid]::NewGuid().ToString('N'))
+          $null = New-Item -ItemType Directory -Path $scratch
+          try {
+              foreach ($key in @('GIT_DIR','GIT_WORK_TREE','GIT_COMMON_DIR','GIT_INDEX_FILE','GIT_OBJECT_DIRECTORY')) {
+                  if ([Environment]::GetEnvironmentVariable($key)) { throw "Unset $key before using a temporary repository" }
+              }
+              $null = Invoke-CheckedGit init --quiet --bare
+              $null = Invoke-CheckedGit remote add origin $url
+              foreach ($use in @('fetch','push')) {
+                  if ($use -eq 'push') { $urls = @(Invoke-CheckedGit remote get-url --push --all origin) }
+                  else { $urls = @(Invoke-CheckedGit remote get-url --all origin) }
+                  if ($urls.Count -ne 1 -or $urls[0] -cne $url) { throw 'Unexpected Git URL rewrite' }
+              }
+              $initial = Read-RemoteState -RequireAllTags:($Mode -eq 'DeleteVerified')
+              foreach ($name in $initial.Present) { Write-Host "$($expected[$name]) $name" }
+              if ($Mode -eq 'Plan') { Write-Host 'Read-only plan. Use -Mode Apply to archive, verify and retire the listed tips.'; return }
+              if (!$initial.Present.Count) { Write-Host 'Nothing left to retire.'; return }
+              $null = Invoke-CheckedGit fetch --quiet --no-tags --no-recurse-submodules origin 'refs/heads/*:refs/remotes/origin/*'
+              $null = Invoke-CheckedGit merge-base --is-ancestor e054fc5d428c83fa6c73ab48d8808744e1cde2ad refs/remotes/origin/main
+              $null = Invoke-CheckedGit merge-base --is-ancestor 6625bc25c297792a51e226a53abecd147a5265e8 refs/remotes/origin/handoff/sensorhub-integration
+              $null = Invoke-CheckedGit merge-base --is-ancestor 940b715378380ef0d254a700591d6c343cac9818 refs/remotes/origin/feature/imu-verified-upload-isolation-2026-12-08
+              if ($Mode -ne 'DeleteVerified' -and $initial.Missing.Count) {
+                  Send-ReviewedBatch -Names $initial.Missing
+              }
+              $verified = Read-RemoteState -RequireAllTags
+              if ($Mode -eq 'Archive') { Write-Host 'Archive verified. No branches deleted.'; return }
+              if ($verified.Present.Count) { Send-ReviewedBatch -Names $verified.Present -Delete }
+              $null = Read-RemoteState -RequireAllTags -AfterDelete
+              Write-Host 'All 41 original tips are tagged. The three active names are intact.'
+          } finally {
+              if (Test-Path -LiteralPath $scratch) { Remove-Item -LiteralPath $scratch -Recurse -Force }
+          }
+          } -Mode Archive
