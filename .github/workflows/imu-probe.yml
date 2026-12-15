@@ -1,6 +1,9 @@
 name: Historical · BHI360 IMU probe build and tests
 # Reproduce the final diagnostic tree, independent of retired branch names.
 on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/imu-probe.yml']
   workflow_dispatch:
 permissions:
   contents: read

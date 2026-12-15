@@ -2,15 +2,17 @@
 
 [Branch guide](../BRANCHES.md) · [Engineering notes](engineering.md)
 
-The 15 December 2026 review covered 44 branches and 295 commits. The three maintained histories already covered 206 commits. The 41 earlier names below preserve the trail to the other 89, including experiments with different calibration rules, interfaces and controller boards.
+On 15 December 2026 we archived **41 of 44 branches**. Each [remote tag](https://github.com/GabrielleOlivia/K.E.V.I.N/tags) uses the name `archive/2026-12-15/<original-branch>` and points directly to its original tip. The [archive run](https://github.com/GabrielleOlivia/K.E.V.I.N/actions/runs/49526058414) created the tags. Git and the GitHub API confirmed all 41 matches before the [retirement run](https://github.com/GabrielleOlivia/K.E.V.I.N/actions/runs/49526257059) removed the branches. Two pairs shared tips, so 41 names refer to 39 distinct commits.
 
-Each link uses the full original commit ID. **Outside** counts commits absent from the three maintained histories at the time of review. Some branches share history, so the counts overlap. A zero means the tip is already in a maintained history, even if its files have since changed.
+The three maintained histories already covered 206 of the original 295 commits. The tags retain the other 89. **Outside** counts commits missing from the maintained histories at review time. Counts overlap where branches share history. Each snapshot link includes the full commit ID.
 
-The archive tag convention is `archive/2026-12-15/<original-branch>`. Check the [remote tags](https://github.com/GabrielleOlivia/K.E.V.I.N/tags) for publication status. The snapshot links work independently of tag names. To inspect an older build without changing the current checkout, use its full commit ID from the link.
+## Inspect a snapshot
+
+From an existing clone, the following commands open the original pressure and ToF baseline in a separate folder. They leave the current checkout unchanged.
 
 ```powershell
 git fetch origin --tags
-git worktree add --detach ../KEVIN-November 8df5f244b16e74b4fb99fbaf75c8c1f9ad17aa9d
+git worktree add --detach ../KEVIN-November refs/tags/archive/2026-12-15/backup/working-pressure-a2-tof-b1-2026-11-22
 ```
 
 ## Pull requests

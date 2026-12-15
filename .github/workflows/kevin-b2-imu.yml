@@ -1,6 +1,9 @@
 name: Historical · B2 second IMU ID + accelerometer build
 # Reproduce the final diagnostic tree, independent of retired branch names.
 on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/kevin-b2-imu.yml']
   workflow_dispatch:
 permissions:
   contents: read

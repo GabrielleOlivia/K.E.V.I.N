@@ -1,6 +1,9 @@
 name: Historical · K.E.V.I.N. four sensor validation
 # Reproduce the final diagnostic tree, independent of retired branch names.
 on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/kevin-four-sensors.yml']
   workflow_dispatch:
 permissions:
   contents: read

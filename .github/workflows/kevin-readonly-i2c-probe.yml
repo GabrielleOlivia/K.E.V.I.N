@@ -1,6 +1,9 @@
 name: Historical · K.E.V.I.N. independent I2C probe compilation
 # Reproduce the final diagnostic tree, independent of retired branch names.
 on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/kevin-readonly-i2c-probe.yml']
   workflow_dispatch:
 permissions:
   contents: read

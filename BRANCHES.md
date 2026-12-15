@@ -10,6 +10,6 @@ Start changes to the sensor interface on the handoff branch. Run both builds and
 
 ## Earlier work
 
-The [history index](docs/history.md) maps the 41 earlier branch names to exact snapshots. For bench findings use the [engineering notes](docs/engineering.md). Use the pinned links even if a historical branch still appears in the branch selector.
+The [history index](docs/history.md) maps the 41 earlier branch names to exact snapshots. For bench findings use the [engineering notes](docs/engineering.md). If an existing clone still lists retired remote branches, `git fetch origin --prune --tags` refreshes its remote references and downloads the archives. Local development branches remain in place.
 
 The [original pressure firmware](https://github.com/GabrielleOlivia/K.E.V.I.N/blob/ebab6df89d7fffd9cad036b663a8db6e207929dc/src/main.cpp) and [September CSV logger](https://github.com/GabrielleOlivia/K.E.V.I.N/blob/80d4b6915a86d1c64f27daf8a2a1b0bb9d1dfbf2/src/main.cpp) used different serial formats. The scenario lab retains the latter as a [regression fixture](integration/firmware/pressure_legacy). Run the [current USB examples](hardware/sensorhub/samd21-pressure-a2-tof-b2/HANDOFF.md#develop-without-hardware) for application development.
